@@ -1,13 +1,17 @@
 package http
 
 import (
+	"context"
+	"crypto/fips140"
 	"crypto/tls"
-	"github.com/aws/aws-sdk-go-v2/aws"
 	"net"
 	"net/http"
 	"reflect"
 	"sync"
 	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/smithy-go/tracing"
 )
 
 // Defaults for the HTTPTransportBuilder.
@@ -15,6 +19,7 @@ var (
 	// Default connection pool options
 	DefaultHTTPTransportMaxIdleConns        = 100
 	DefaultHTTPTransportMaxIdleConnsPerHost = 10
+	DefaultHTTPTransportMaxConnsPerHost     = 2048
 
 	// Default connection timeouts
 	DefaultHTTPTransportIdleConnTimeout       = 90 * time.Second
@@ -23,6 +28,19 @@ var (
 
 	// Default to TLS 1.2 for all HTTPS requests.
 	DefaultHTTPTransportTLSMinVersion uint16 = tls.VersionTLS12
+
+	// DefaultHTTPTransportTLSCurvePreferencesFIPS is the elliptic curve preference
+	// list applied to the default transport when the FIPS 140-3 module is active.
+	//
+	// Go's default preferences lead with X25519, which crypto/ecdh rejects under
+	// GODEBUG=fips140=only, failing every TLS handshake the SDK attempts. Only the
+	// NIST curves are FIPS-approved, so restricting to them keeps the default
+	// client usable in FIPS deployments.
+	DefaultHTTPTransportTLSCurvePreferencesFIPS = []tls.CurveID{
+		tls.CurveP256,
+		tls.CurveP384,
+		tls.CurveP521,
+	}
 )
 
 // Timeouts for net.Dialer's network connection.
@@ -44,6 +62,7 @@ type BuildableClient struct {
 	initOnce sync.Once
 
 	clientTimeout time.Duration
+	readTimeout   *time.Duration
 	client        *http.Client
 }
 
@@ -78,9 +97,12 @@ func (b *BuildableClient) Freeze() aws.HTTPClient {
 }
 
 func (b *BuildableClient) build() {
+	tr := b.GetTransport()
+	b.installReadTimeout(tr)
+
 	b.client = wrapWithLimitedRedirect(&http.Client{
 		Timeout:   b.clientTimeout,
-		Transport: b.GetTransport(),
+		Transport: tr,
 	})
 }
 
@@ -89,6 +111,7 @@ func (b *BuildableClient) clone() *BuildableClient {
 	cpy.transport = b.GetTransport()
 	cpy.dialer = b.GetDialer()
 	cpy.clientTimeout = b.clientTimeout
+	cpy.readTimeout = b.readTimeout
 
 	return cpy
 }
@@ -137,6 +160,25 @@ func (b *BuildableClient) WithTimeout(timeout time.Duration) *BuildableClient {
 	return cpy
 }
 
+// WithReadTimeout copies the BuildableClient and returns it with the read
+// timeout set.
+//
+// The timeout is the maximum time the client waits for a connection to deliver
+// any data. It resets on every byte received, so a slow but progressing response
+// does not fail. It is not a deadline on the operation; use WithTimeout for that.
+//
+// A value set here takes precedence over the SDK's defaults for every service
+// this client is used with, including services the SDK would otherwise apply a
+// higher value to or exempt entirely. Pass 0 to disable read timeouts.
+//
+// The timeout is applied per connection, so a client shared between service
+// clients applies the same value to all of them.
+func (b *BuildableClient) WithReadTimeout(timeout time.Duration) *BuildableClient {
+	cpy := b.clone()
+	cpy.readTimeout = &timeout
+	return cpy
+}
+
 // GetTransport returns a copy of the client's HTTP Transport.
 func (b *BuildableClient) GetTransport() *http.Transport {
 	var tr *http.Transport
@@ -166,6 +208,17 @@ func (b *BuildableClient) GetTimeout() time.Duration {
 	return b.clientTimeout
 }
 
+// GetReadTimeout returns the configured read timeout and whether one was set on
+// this client. When it was not, the SDK resolves a default per
+// service.
+func (b *BuildableClient) GetReadTimeout() (time.Duration, bool) {
+	if b.readTimeout == nil {
+		return 0, false
+	}
+
+	return *b.readTimeout, true
+}
+
 func defaultDialer() *net.Dialer {
 	return &net.Dialer{
 		Timeout:   DefaultDialConnectTimeout,
@@ -174,24 +227,65 @@ func defaultDialer() *net.Dialer {
 	}
 }
 
+// defaultTLSCurvePreferences returns the curve preferences for the default
+// transport. Outside FIPS mode it returns nil so Go's own defaults apply,
+// preserving X25519 and the post-quantum X25519MLKEM768 hybrid.
+func defaultTLSCurvePreferences(fipsEnabled bool) []tls.CurveID {
+	if !fipsEnabled {
+		return nil
+	}
+	return DefaultHTTPTransportTLSCurvePreferencesFIPS
+}
+
 func defaultHTTPTransport() *http.Transport {
 	dialer := defaultDialer()
 
 	tr := &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           dialer.DialContext,
+		DialContext:           traceDialContext(dialer.DialContext),
 		TLSHandshakeTimeout:   DefaultHTTPTransportTLSHandleshakeTimeout,
 		MaxIdleConns:          DefaultHTTPTransportMaxIdleConns,
 		MaxIdleConnsPerHost:   DefaultHTTPTransportMaxIdleConnsPerHost,
+		MaxConnsPerHost:       DefaultHTTPTransportMaxConnsPerHost,
 		IdleConnTimeout:       DefaultHTTPTransportIdleConnTimeout,
 		ExpectContinueTimeout: DefaultHTTPTransportExpectContinueTimeout,
 		ForceAttemptHTTP2:     true,
 		TLSClientConfig: &tls.Config{
-			MinVersion: DefaultHTTPTransportTLSMinVersion,
+			MinVersion:       DefaultHTTPTransportTLSMinVersion,
+			CurvePreferences: defaultTLSCurvePreferences(fips140.Enabled()),
 		},
 	}
 
 	return tr
+}
+
+type dialContext func(ctx context.Context, network, addr string) (net.Conn, error)
+
+func traceDialContext(dc dialContext) dialContext {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		span, _ := tracing.GetSpan(ctx)
+		span.SetProperty("net.peer.name", addr)
+
+		conn, err := dc(ctx, network, addr)
+		if err != nil {
+			return conn, err
+		}
+
+		raddr := conn.RemoteAddr()
+		if raddr == nil {
+			return conn, err
+		}
+
+		host, port, err := net.SplitHostPort(raddr.String())
+		if err != nil { // don't blow up just because we couldn't parse
+			span.SetProperty("net.peer.addr", raddr.String())
+		} else {
+			span.SetProperty("net.peer.host", host)
+			span.SetProperty("net.peer.port", port)
+		}
+
+		return conn, err
+	}
 }
 
 // shallowCopyStruct creates a shallow copy of the passed in source struct, and
@@ -266,10 +360,64 @@ func limitedRedirect(r *http.Request, via []*http.Request) error {
 	switch resp.StatusCode {
 	case 307, 308:
 		// Only allow 307 and 308 redirects as they preserve the method.
+
+		// If the redirect chain has left the original host, remove headers
+		// carrying credentials or key material so they are not sent to a
+		// different host, similar to how the HTTP client handles the
+		// Authorization header.
+		if redirectLeftOriginalHost(r, via) {
+			for _, h := range sensitiveRedirectHeaders {
+				r.Header.Del(h)
+			}
+		}
+
 		return nil
 	}
 
 	return http.ErrUseLastResponse
+}
+
+// sensitiveRedirectHeaders are request headers that carry credentials or
+// encryption key material, and are removed when a redirect leaves the
+// original host. The HTTP client removes Authorization itself.
+var sensitiveRedirectHeaders = []string{
+	// SigV4 session token
+	"X-Amz-Security-Token",
+	// S3 Express session token
+	"X-Amz-S3session-Token",
+	// S3 SSE-C customer key
+	"X-Amz-Server-Side-Encryption-Customer-Algorithm",
+	"X-Amz-Server-Side-Encryption-Customer-Key",
+	"X-Amz-Server-Side-Encryption-Customer-Key-Md5",
+	// S3 SSE-C customer key of the copy source
+	"X-Amz-Copy-Source-Server-Side-Encryption-Customer-Algorithm",
+	"X-Amz-Copy-Source-Server-Side-Encryption-Customer-Key",
+	"X-Amz-Copy-Source-Server-Side-Encryption-Customer-Key-Md5",
+	// SSO access token
+	"X-Amz-Sso_bearer_token",
+}
+
+// redirectLeftOriginalHost reports whether any request in the redirect chain,
+// including r, is for a host other than the original request's.
+//
+// The HTTP client copies headers from the original request on every hop, so
+// headers removed on a cross-host hop would be restored on a later same-host
+// hop unless every hop after leaving the original host removes them again.
+func redirectLeftOriginalHost(r *http.Request, via []*http.Request) bool {
+	if len(via) == 0 {
+		return false
+	}
+
+	host := via[0].URL.Host
+	if r.URL.Host != host {
+		return true
+	}
+	for _, req := range via[1:] {
+		if req.URL.Host != host {
+			return true
+		}
+	}
+	return false
 }
 
 // suppressBadHTTPRedirectTransport provides an http.RoundTripper
