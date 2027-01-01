@@ -4,16 +4,30 @@ package cloudwatchlogs
 
 import (
 	"context"
-	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // Creates or updates a resource policy allowing other Amazon Web Services
-// services to put log events to this account, such as Amazon Route 53. An account
-// can have up to 10 resource policies per Amazon Web Services Region.
+// services to put log events to this account, such as Amazon Route 53. This API
+// has the following restrictions:
+//
+//   - Supported actions - Policy only supports logs:PutLogEvents and
+//     logs:CreateLogStream actions
+//
+//   - Supported principals - Policy only applies when operations are invoked by
+//     Amazon Web Services service principals (not IAM users, roles, or cross-account
+//     principals)
+//
+//   - Policy limits - An account can have a maximum of 10 policies without
+//     resourceARN and one per LogGroup resourceARN
+//
+// Resource policies with actions invoked by non-Amazon Web Services service
+// principals (such as IAM users, roles, or other Amazon Web Services accounts)
+// will not be enforced. For access control involving these principals, use the IAM
+// policies.
 func (c *Client) PutResourcePolicy(ctx context.Context, params *PutResourcePolicyInput, optFns ...func(*Options)) (*PutResourcePolicyOutput, error) {
 	if params == nil {
 		params = &PutResourcePolicyInput{}
@@ -31,28 +45,65 @@ func (c *Client) PutResourcePolicy(ctx context.Context, params *PutResourcePolic
 
 type PutResourcePolicyInput struct {
 
+	// The expected revision ID of the resource policy. Required when resourceArn is
+	// provided to prevent concurrent modifications. Use null when creating a resource
+	// policy for the first time.
+	ExpectedRevisionId *string
+
 	// Details of the new policy, including the identity of the principal that is
 	// enabled to put logs to this account. This is formatted as a JSON string. This
-	// parameter is required. The following example creates a resource policy enabling
-	// the Route 53 service to put DNS query logs in to the specified log group.
-	// Replace "logArn" with the ARN of your CloudWatch Logs resource, such as a log
-	// group or log stream. CloudWatch Logs also supports aws:SourceArn (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-sourcearn)
-	// and aws:SourceAccount (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-sourceaccount)
-	// condition context keys. In the example resource policy, you would replace the
-	// value of SourceArn with the resource making the call from Route 53 to
-	// CloudWatch Logs. You would also replace the value of SourceAccount with the
-	// Amazon Web Services account ID making that call. { "Version": "2012-10-17",
-	// "Statement": [ { "Sid": "Route53LogsToCloudWatchLogs", "Effect": "Allow",
-	// "Principal": { "Service": [ "route53.amazonaws.com" ] }, "Action":
-	// "logs:PutLogEvents", "Resource": "logArn", "Condition": { "ArnLike": {
-	// "aws:SourceArn": "myRoute53ResourceArn" }, "StringEquals": {
-	// "aws:SourceAccount": "myAwsAccountId" } } } ] }
+	// parameter is required.
+	//
+	// The following example creates a resource policy enabling the Route 53 service
+	// to put DNS query logs in to the specified log group. Replace "logArn" with the
+	// ARN of your CloudWatch Logs resource, such as a log group or log stream.
+	//
+	// CloudWatch Logs also supports [aws:SourceArn] and [aws:SourceAccount] condition context keys.
+	//
+	// In the example resource policy, you would replace the value of SourceArn with
+	// the resource making the call from Route 53 to CloudWatch Logs. You would also
+	// replace the value of SourceAccount with the Amazon Web Services account ID
+	// making that call.
+	//
+	//     { "Version": "2012-10-17", "Statement": [ { "Sid":
+	//     "Route53LogsToCloudWatchLogs", "Effect": "Allow", "Principal": { "Service": [
+	//     "route53.amazonaws.com" ] }, "Action": "logs:PutLogEvents", "Resource":
+	//     "logArn", "Condition": { "ArnLike": { "aws:SourceArn": "myRoute53ResourceArn" },
+	//     "StringEquals": { "aws:SourceAccount": "myAwsAccountId" } } } ] }
+	//
+	// [aws:SourceAccount]: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-sourceaccount
+	// [aws:SourceArn]: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-sourcearn
 	PolicyDocument *string
 
 	// Name of the new policy. This parameter is required.
 	PolicyName *string
 
+	// The ARN of the CloudWatch Logs resource to which the resource policy needs to
+	// be added or attached. Currently only supports LogGroup ARN.
+	ResourceArn *string
+
 	noSmithyDocumentSerde
+}
+
+func (v *PutResourcePolicyInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutResourcePolicyRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutResourcePolicyInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.ExpectedRevisionId != nil {
+		s.WriteString(schemas.PutResourcePolicyRequest_expectedRevisionId, *v.ExpectedRevisionId)
+	}
+	if v.PolicyDocument != nil {
+		s.WriteString(schemas.PutResourcePolicyRequest_policyDocument, *v.PolicyDocument)
+	}
+	if v.PolicyName != nil {
+		s.WriteString(schemas.PutResourcePolicyRequest_policyName, *v.PolicyName)
+	}
+	if v.ResourceArn != nil {
+		s.WriteString(schemas.PutResourcePolicyRequest_resourceArn, *v.ResourceArn)
+	}
 }
 
 type PutResourcePolicyOutput struct {
@@ -60,71 +111,63 @@ type PutResourcePolicyOutput struct {
 	// The new policy.
 	ResourcePolicy *types.ResourcePolicy
 
+	// The revision ID of the created or updated resource policy. Only returned for
+	// resource-scoped policies.
+	RevisionId *string
+
 	// Metadata pertaining to the operation's result.
 	ResultMetadata middleware.Metadata
 
 	noSmithyDocumentSerde
 }
 
+func (v *PutResourcePolicyOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutResourcePolicyResponse)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutResourcePolicyOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.ResourcePolicy != nil {
+		s.WriteStruct(schemas.PutResourcePolicyResponse_resourcePolicy)
+		v.ResourcePolicy.SerializeMembers(s)
+		s.CloseStruct()
+	}
+	if v.RevisionId != nil {
+		s.WriteString(schemas.PutResourcePolicyResponse_revisionId, *v.RevisionId)
+	}
+}
+func (v *PutResourcePolicyOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, schemas.PutResourcePolicyResponse, func(s *smithy.Schema) error {
+		switch s {
+		case schemas.PutResourcePolicyResponse_resourcePolicy:
+			v.ResourcePolicy = &types.ResourcePolicy{}
+			return v.ResourcePolicy.Deserialize(d)
+		case schemas.PutResourcePolicyResponse_revisionId:
+			v.RevisionId = new(string)
+			return d.ReadString(schemas.PutResourcePolicyResponse_revisionId, v.RevisionId)
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationPutResourcePolicyMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutResourcePolicy, schemas.PutResourcePolicyRequest, schemas.PutResourcePolicyResponse)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpPutResourcePolicy{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutResourcePolicy, schemas.PutResourcePolicyRequest, schemas.PutResourcePolicyResponse), output: &PutResourcePolicyOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpPutResourcePolicy{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "PutResourcePolicy"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opPutResourcePolicy(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -139,13 +182,8 @@ func (c *Client) addOperationPutResourcePolicyMiddlewares(stack *middleware.Stac
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
-	return nil
-}
-
-func newServiceMetadataMiddleware_opPutResourcePolicy(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "PutResourcePolicy",
+	if err = addInterceptors(stack, options); err != nil {
+		return err
 	}
+	return nil
 }

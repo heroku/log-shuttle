@@ -4,33 +4,59 @@ package cloudwatchlogs
 
 import (
 	"context"
-	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // Creates or updates a subscription filter and associates it with the specified
 // log group. With subscription filters, you can subscribe to a real-time stream of
-// log events ingested through PutLogEvents (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutLogEvents.html)
-// and have them delivered to a specific destination. When log events are sent to
-// the receiving service, they are Base64 encoded and compressed with the GZIP
-// format. The following destinations are supported for subscription filters:
+// log events ingested through [PutLogEvents]and have them delivered to a specific destination.
+// CloudWatch Logs Base64 encodes log events and compresses them with the GZIP
+// format before it sends them to an Amazon Web Services destination. For an
+// OpenTelemetry Protocol (OTLP) endpoint, CloudWatch Logs sends OTLP protobuf
+// payloads compressed with the GZIP format.
+//
+// The following destinations are supported for subscription filters:
+//
 //   - An Amazon Kinesis data stream belonging to the same account as the
 //     subscription filter, for same-account delivery.
-//   - A logical destination created with PutDestination (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDestination.html)
-//     that belongs to a different account, for cross-account delivery. We currently
-//     support Kinesis Data Streams and Firehose as logical destinations.
+//
+//   - A logical destination created with [PutDestination]that belongs to a different account, for
+//     cross-account delivery. We currently support Kinesis Data Streams and Firehose
+//     as logical destinations.
+//
 //   - An Amazon Kinesis Data Firehose delivery stream that belongs to the same
 //     account as the subscription filter, for same-account delivery.
+//
 //   - An Lambda function that belongs to the same account as the subscription
 //     filter, for same-account delivery.
 //
-// Each log group can have up to two subscription filters associated with it. If
+//   - An HTTPS endpoint that accepts OpenTelemetry Protocol (OTLP) data, such as
+//     a third-party observability platform. Specify it with otlpDestination instead
+//     of destinationArn .
+//
+// Each log group can have up to five subscription filters associated with it. If
 // you are updating an existing filter, you must specify the correct name in
-// filterName . To perform a PutSubscriptionFilter operation for any destination
-// except a Lambda function, you must also have the iam:PassRole permission.
+// filterName .
+//
+// Using regular expressions in filter patterns is supported. For these filters,
+// there is a quota of two regular expression patterns within a single filter
+// pattern. There is also a quota of five regular expression patterns per log
+// group. For more information about using regular expressions in filter patterns,
+// see [Filter pattern syntax for metric filters, subscription filters, filter log events, and Live Tail].
+//
+// To perform a PutSubscriptionFilter operation for any destination except a
+// Lambda function or an OTLP endpoint, you must also have the iam:PassRole
+// permission. For an OTLP endpoint, you don't need iam:PassRole . Instead, you
+// must also have permission to read the secret referenced in otlpDestination :
+// secretsmanager:GetSecretValue on the secret and kms:Decrypt on its key. If you
+// can't read the secret, the request fails with AccessDeniedException .
+//
+// [PutDestination]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDestination.html
+// [PutLogEvents]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutLogEvents.html
+// [Filter pattern syntax for metric filters, subscription filters, filter log events, and Live Tail]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html
 func (c *Client) PutSubscriptionFilter(ctx context.Context, params *PutSubscriptionFilterInput, optFns ...func(*Options)) (*PutSubscriptionFilterOutput, error) {
 	if params == nil {
 		params = &PutSubscriptionFilterInput{}
@@ -48,28 +74,11 @@ func (c *Client) PutSubscriptionFilter(ctx context.Context, params *PutSubscript
 
 type PutSubscriptionFilterInput struct {
 
-	// The ARN of the destination to deliver matching log events to. Currently, the
-	// supported destinations are:
-	//   - An Amazon Kinesis stream belonging to the same account as the subscription
-	//   filter, for same-account delivery.
-	//   - A logical destination (specified using an ARN) belonging to a different
-	//   account, for cross-account delivery. If you're setting up a cross-account
-	//   subscription, the destination must have an IAM policy associated with it. The
-	//   IAM policy must allow the sender to send logs to the destination. For more
-	//   information, see PutDestinationPolicy (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDestinationPolicy.html)
-	//   .
-	//   - A Kinesis Data Firehose delivery stream belonging to the same account as
-	//   the subscription filter, for same-account delivery.
-	//   - A Lambda function belonging to the same account as the subscription filter,
-	//   for same-account delivery.
-	//
-	// This member is required.
-	DestinationArn *string
-
 	// A name for the subscription filter. If you are updating an existing filter, you
 	// must specify the correct name in filterName . To find the name of the filter
-	// currently associated with a log group, use DescribeSubscriptionFilters (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DescribeSubscriptionFilters.html)
-	// .
+	// currently associated with a log group, use [DescribeSubscriptionFilters].
+	//
+	// [DescribeSubscriptionFilters]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DescribeSubscriptionFilters.html
 	//
 	// This member is required.
 	FilterName *string
@@ -84,18 +93,127 @@ type PutSubscriptionFilterInput struct {
 	// This member is required.
 	LogGroupName *string
 
+	// This parameter is valid only for log groups that have an active log
+	// transformer. For more information about log transformers, see [PutTransformer].
+	//
+	// If the log group uses either a log-group level or account-level transformer,
+	// and you specify true , the subscription filter will be applied on the
+	// transformed version of the log events instead of the original ingested log
+	// events.
+	//
+	// [PutTransformer]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutTransformer.html
+	ApplyOnTransformedLogs bool
+
+	// The ARN of the destination to deliver matching log events to. You must specify
+	// exactly one of destinationArn and otlpDestination . The supported destinations
+	// for destinationArn are:
+	//
+	//   - An Amazon Kinesis stream belonging to the same account as the subscription
+	//   filter, for same-account delivery.
+	//
+	//   - A logical destination (specified using an ARN) belonging to a different
+	//   account, for cross-account delivery.
+	//
+	// If you're setting up a cross-account subscription, the destination must have an
+	//   IAM policy associated with it. The IAM policy must allow the sender to send logs
+	//   to the destination. For more information, see [PutDestinationPolicy].
+	//
+	//   - A Kinesis Data Firehose delivery stream belonging to the same account as
+	//   the subscription filter, for same-account delivery.
+	//
+	//   - A Lambda function belonging to the same account as the subscription filter,
+	//   for same-account delivery.
+	//
+	// [PutDestinationPolicy]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDestinationPolicy.html
+	DestinationArn *string
+
 	// The method used to distribute log data to the destination. By default, log data
 	// is grouped by log stream, but the grouping can be set to random for a more even
 	// distribution. This property is only applicable when the destination is an Amazon
-	// Kinesis data stream.
+	// Kinesis data stream. It is ignored with otlpDestination .
 	Distribution types.Distribution
+
+	// A list of system fields to include in the log events sent to the subscription
+	// destination. Valid values are @aws.account , @aws.region , and @source.log .
+	// These fields provide source information for centralized log data in the
+	// forwarded payload. Don't specify emitSystemFields with otlpDestination .
+	EmitSystemFields []string
+
+	// A filter expression that specifies which log events should be processed by this
+	// subscription filter based on system fields such as source account and source
+	// region. Uses selection criteria syntax with operators like = , != , AND , OR ,
+	// IN , NOT IN . Example: @aws.region NOT IN ["cn-north-1"] or @aws.account =
+	// "123456789012" AND @aws.region = "us-east-1" . Maximum length: 2000 characters.
+	//
+	// With otlpDestination , you can also select on @data_format . For example,
+	// @data_format = "AWS-OTEL-TRACE-V1" delivers only spans, and @data_format !=
+	// "AWS-OTEL-TRACE-V1" delivers only log events. You can't use @data_format with
+	// destinationArn .
+	FieldSelectionCriteria *string
+
+	// The configuration for delivering matching log events to an HTTPS endpoint that
+	// accepts OpenTelemetry Protocol (OTLP) data, such as a third-party observability
+	// platform. You must specify exactly one of destinationArn and otlpDestination .
+	//
+	// When you specify otlpDestination , don't specify roleArn or emitSystemFields .
+	// The request fails if you do. distribution doesn't apply.
+	//
+	// Each time you create or update the subscription filter, CloudWatch Logs
+	// validates the configuration. It checks that both you and CloudWatch Logs can
+	// read the secret referenced in authentication . It then sends a small test record
+	// to the URL of each signal that the filter delivers. Each URL must respond with a
+	// 2xx status. The request succeeds only if all of these checks succeed. The test
+	// record might appear in your observability platform.
+	OtlpDestination *types.OtlpDestinationConfiguration
 
 	// The ARN of an IAM role that grants CloudWatch Logs permissions to deliver
 	// ingested log events to the destination stream. You don't need to provide the ARN
 	// when you are working with a logical destination for cross-account delivery.
+	// Don't specify roleArn with otlpDestination .
 	RoleArn *string
 
 	noSmithyDocumentSerde
+}
+
+func (v *PutSubscriptionFilterInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutSubscriptionFilterRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutSubscriptionFilterInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.ApplyOnTransformedLogs != false {
+		s.WriteBool(schemas.PutSubscriptionFilterRequest_applyOnTransformedLogs, v.ApplyOnTransformedLogs)
+	}
+	if v.DestinationArn != nil {
+		s.WriteString(schemas.PutSubscriptionFilterRequest_destinationArn, *v.DestinationArn)
+	}
+	if v.Distribution != "" {
+		s.WriteString(schemas.PutSubscriptionFilterRequest_distribution, string(v.Distribution))
+	}
+	if v.EmitSystemFields != nil {
+		serializeEmitSystemFields(s, schemas.PutSubscriptionFilterRequest_emitSystemFields, v.EmitSystemFields)
+	}
+	if v.FieldSelectionCriteria != nil {
+		s.WriteString(schemas.PutSubscriptionFilterRequest_fieldSelectionCriteria, *v.FieldSelectionCriteria)
+	}
+	if v.FilterName != nil {
+		s.WriteString(schemas.PutSubscriptionFilterRequest_filterName, *v.FilterName)
+	}
+	if v.FilterPattern != nil {
+		s.WriteString(schemas.PutSubscriptionFilterRequest_filterPattern, *v.FilterPattern)
+	}
+	if v.LogGroupName != nil {
+		s.WriteString(schemas.PutSubscriptionFilterRequest_logGroupName, *v.LogGroupName)
+	}
+	if v.OtlpDestination != nil {
+		s.WriteStruct(schemas.PutSubscriptionFilterRequest_otlpDestination)
+		v.OtlpDestination.SerializeMembers(s)
+		s.CloseStruct()
+	}
+	if v.RoleArn != nil {
+		s.WriteString(schemas.PutSubscriptionFilterRequest_roleArn, *v.RoleArn)
+	}
 }
 
 type PutSubscriptionFilterOutput struct {
@@ -105,68 +223,42 @@ type PutSubscriptionFilterOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *PutSubscriptionFilterOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(nil)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutSubscriptionFilterOutput) SerializeMembers(s smithy.ShapeSerializer) {
+}
+func (v *PutSubscriptionFilterOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, nil, func(s *smithy.Schema) error {
+		switch s {
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationPutSubscriptionFilterMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutSubscriptionFilter, schemas.PutSubscriptionFilterRequest, nil)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpPutSubscriptionFilter{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutSubscriptionFilter, schemas.PutSubscriptionFilterRequest, nil), output: &PutSubscriptionFilterOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpPutSubscriptionFilter{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "PutSubscriptionFilter"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addOpPutSubscriptionFilterValidationMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opPutSubscriptionFilter(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -181,13 +273,8 @@ func (c *Client) addOperationPutSubscriptionFilterMiddlewares(stack *middleware.
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
-	return nil
-}
-
-func newServiceMetadataMiddleware_opPutSubscriptionFilter(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "PutSubscriptionFilter",
+	if err = addInterceptors(stack, options); err != nil {
+		return err
 	}
+	return nil
 }

@@ -4,15 +4,18 @@ import (
 	"bytes"
 	"encoding/binary"
 	"hash/crc32"
+	"math"
 )
 
 const preludeLen = 8
 const preludeCRCLen = 4
 const msgCRCLen = 4
 const minMsgLen = preludeLen + preludeCRCLen + msgCRCLen
-const maxPayloadLen = 1024 * 1024 * 16 // 16MB
-const maxHeadersLen = 1024 * 128       // 128KB
-const maxMsgLen = minMsgLen + maxHeadersLen + maxPayloadLen
+
+// maxMsgLen is the largest total message length that the prelude's 32-bit
+// length field can hold. It is a limit of the wire format, not a size policy;
+// headers and payload together can be at most maxMsgLen-minMsgLen bytes.
+const maxMsgLen = math.MaxUint32
 
 var crc32IEEETable = crc32.MakeTable(crc32.IEEE)
 
@@ -81,29 +84,25 @@ func (p messagePrelude) PayloadLen() uint32 {
 	return p.Length - p.HeadersLen - minMsgLen
 }
 
+// ValidateLens checks that the prelude's total and headers lengths are
+// consistent before they are used to read the rest of the message. Without
+// these checks PayloadLen would underflow for a total length below
+// HeadersLen+minMsgLen.
 func (p messagePrelude) ValidateLens() error {
-	if p.Length == 0 || p.Length > maxMsgLen {
+	if p.Length < minMsgLen {
 		return LengthError{
 			Part: "message prelude",
-			Want: maxMsgLen,
+			Want: minMsgLen,
 			Have: int(p.Length),
 		}
 	}
-	if p.HeadersLen > maxHeadersLen {
+	if p.HeadersLen > p.Length-minMsgLen {
 		return LengthError{
 			Part: "message headers",
-			Want: maxHeadersLen,
+			Want: int(p.Length - minMsgLen),
 			Have: int(p.HeadersLen),
 		}
 	}
-	if payloadLen := p.PayloadLen(); payloadLen > maxPayloadLen {
-		return LengthError{
-			Part: "message payload",
-			Want: maxPayloadLen,
-			Have: int(payloadLen),
-		}
-	}
-
 	return nil
 }
 

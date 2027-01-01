@@ -4,11 +4,10 @@ package cloudwatchlogs
 
 import (
 	"context"
-	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // Lists the resource policies in this account.
@@ -36,7 +35,35 @@ type DescribeResourcePoliciesInput struct {
 	// The token for the next set of items to return. The token expires after 24 hours.
 	NextToken *string
 
+	// Specifies the scope of the resource policy. Valid values are ACCOUNT or RESOURCE
+	// . When not specified, defaults to ACCOUNT .
+	PolicyScope types.PolicyScope
+
+	// The ARN of the CloudWatch Logs resource for which to query the resource policy.
+	ResourceArn *string
+
 	noSmithyDocumentSerde
+}
+
+func (v *DescribeResourcePoliciesInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.DescribeResourcePoliciesRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *DescribeResourcePoliciesInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.Limit != nil {
+		s.WriteInt32(schemas.DescribeResourcePoliciesRequest_limit, *v.Limit)
+	}
+	if v.NextToken != nil {
+		s.WriteString(schemas.DescribeResourcePoliciesRequest_nextToken, *v.NextToken)
+	}
+	if v.PolicyScope != "" {
+		s.WriteString(schemas.DescribeResourcePoliciesRequest_policyScope, string(v.PolicyScope))
+	}
+	if v.ResourceArn != nil {
+		s.WriteString(schemas.DescribeResourcePoliciesRequest_resourceArn, *v.ResourceArn)
+	}
 }
 
 type DescribeResourcePoliciesOutput struct {
@@ -53,65 +80,50 @@ type DescribeResourcePoliciesOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *DescribeResourcePoliciesOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.DescribeResourcePoliciesResponse)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *DescribeResourcePoliciesOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.NextToken != nil {
+		s.WriteString(schemas.DescribeResourcePoliciesResponse_nextToken, *v.NextToken)
+	}
+	if v.ResourcePolicies != nil {
+		serializeResourcePolicies(s, schemas.DescribeResourcePoliciesResponse_resourcePolicies, v.ResourcePolicies)
+	}
+}
+func (v *DescribeResourcePoliciesOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, schemas.DescribeResourcePoliciesResponse, func(s *smithy.Schema) error {
+		switch s {
+		case schemas.DescribeResourcePoliciesResponse_nextToken:
+			v.NextToken = new(string)
+			return d.ReadString(schemas.DescribeResourcePoliciesResponse_nextToken, v.NextToken)
+		case schemas.DescribeResourcePoliciesResponse_resourcePolicies:
+			return deserializeResourcePolicies(d, schemas.DescribeResourcePoliciesResponse_resourcePolicies, &v.ResourcePolicies)
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationDescribeResourcePoliciesMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.DescribeResourcePolicies, schemas.DescribeResourcePoliciesRequest, schemas.DescribeResourcePoliciesResponse)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpDescribeResourcePolicies{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.DescribeResourcePolicies, schemas.DescribeResourcePoliciesRequest, schemas.DescribeResourcePoliciesResponse), output: &DescribeResourcePoliciesOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpDescribeResourcePolicies{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "DescribeResourcePolicies"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opDescribeResourcePolicies(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -126,13 +138,8 @@ func (c *Client) addOperationDescribeResourcePoliciesMiddlewares(stack *middlewa
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
-	return nil
-}
-
-func newServiceMetadataMiddleware_opDescribeResourcePolicies(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "DescribeResourcePolicies",
+	if err = addInterceptors(stack, options); err != nil {
+		return err
 	}
+	return nil
 }

@@ -5,24 +5,49 @@ package cloudwatchlogs
 import (
 	"context"
 	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // Lists log events from the specified log stream. You can list all of the log
-// events or filter using a time range. By default, this operation returns as many
-// log events as can fit in a response size of 1MB (up to 10,000 log events). You
-// can get additional log events by specifying one of the tokens in a subsequent
-// call. This operation can return empty results while there are more log events
-// available through the token. If you are using CloudWatch cross-account
-// observability, you can use this operation in a monitoring account and view data
-// from the linked source accounts. For more information, see CloudWatch
-// cross-account observability (https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html)
-// . You can specify the log group to search by using either logGroupIdentifier or
+// events or filter using a time range.
+//
+// GetLogEvents is a paginated operation. Each page returned can contain up to 1
+// MB of log events or up to 10,000 log events. A returned page might only be
+// partially full, or even empty. For example, if the result of a query would
+// return 15,000 log events, the first page isn't guaranteed to have 10,000 log
+// events even if they all fit into 1 MB.
+//
+// Partially full or empty pages don't necessarily mean that pagination is
+// finished. As long as the nextBackwardToken or nextForwardToken returned is NOT
+// equal to the nextToken that you passed into the API call, there might be more
+// log events available. The token that you use depends on the direction you want
+// to move in along the log stream. The returned tokens are never null.
+//
+// If you set startFromHead to true and you don’t include endTime in your request,
+// you can end up in a situation where the pagination doesn't terminate. This can
+// happen when the new log events are being added to the target log streams faster
+// than they are being read. This situation is a good use case for the CloudWatch
+// Logs [Live Tail]feature.
+//
+// If you are using CloudWatch cross-account observability, you can use this
+// operation in a monitoring account and view data from the linked source accounts.
+// For more information, see [CloudWatch cross-account observability].
+//
+// You can specify the log group to search by using either logGroupIdentifier or
 // logGroupName . You must include one of these two parameters, but you can't
 // include both.
+//
+// If you are using [log transformation], the GetLogEvents operation returns only the original
+// versions of log events, before they were transformed. To view the transformed
+// versions, you must use a [CloudWatch Logs query.]
+//
+// [log transformation]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch-Logs-Transformation.html
+// [CloudWatch cross-account observability]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html
+// [CloudWatch Logs query.]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AnalyzingLogData.html
+// [Live Tail]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_LiveTail.html
 func (c *Client) GetLogEvents(ctx context.Context, params *GetLogEventsInput, optFns ...func(*Options)) (*GetLogEventsOutput, error) {
 	if params == nil {
 		params = &GetLogEventsInput{}
@@ -57,12 +82,14 @@ type GetLogEventsInput struct {
 
 	// Specify either the name or ARN of the log group to view events from. If the log
 	// group is in a source account and you are using a monitoring account, you must
-	// use the log group ARN. You must include either logGroupIdentifier or
-	// logGroupName , but not both.
+	// use the log group ARN.
+	//
+	// You must include either logGroupIdentifier or logGroupName , but not both.
 	LogGroupIdentifier *string
 
-	// The name of the log group. You must include either logGroupIdentifier or
-	// logGroupName , but not both.
+	// The name of the log group.
+	//
+	// You must include either logGroupIdentifier or logGroupName , but not both.
 	LogGroupName *string
 
 	// The token for the next set of items to return. (You received this token from a
@@ -71,6 +98,7 @@ type GetLogEventsInput struct {
 
 	// If the value is true, the earliest log events are returned first. If the value
 	// is false, the latest log events are returned first. The default value is false.
+	//
 	// If you are using a previous nextForwardToken value as the nextToken in this
 	// operation, you must specify true for startFromHead .
 	StartFromHead *bool
@@ -79,14 +107,54 @@ type GetLogEventsInput struct {
 	// 1, 1970 00:00:00 UTC . Events with a timestamp equal to this time or later than
 	// this time are included. Events with a timestamp earlier than this time are not
 	// included.
+	//
+	// Set startTime explicitly to reduce the chances of empty pages in the response.
 	StartTime *int64
 
 	// Specify true to display the log event fields with all sensitive data unmasked
-	// and visible. The default is false . To use this operation with this parameter,
-	// you must be signed into an account with the logs:Unmask permission.
+	// and visible. The default is false .
+	//
+	// To use this operation with this parameter, you must be signed into an account
+	// with the logs:Unmask permission.
 	Unmask bool
 
 	noSmithyDocumentSerde
+}
+
+func (v *GetLogEventsInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.GetLogEventsRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *GetLogEventsInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.EndTime != nil {
+		s.WriteInt64(schemas.GetLogEventsRequest_endTime, *v.EndTime)
+	}
+	if v.Limit != nil {
+		s.WriteInt32(schemas.GetLogEventsRequest_limit, *v.Limit)
+	}
+	if v.LogGroupIdentifier != nil {
+		s.WriteString(schemas.GetLogEventsRequest_logGroupIdentifier, *v.LogGroupIdentifier)
+	}
+	if v.LogGroupName != nil {
+		s.WriteString(schemas.GetLogEventsRequest_logGroupName, *v.LogGroupName)
+	}
+	if v.LogStreamName != nil {
+		s.WriteString(schemas.GetLogEventsRequest_logStreamName, *v.LogStreamName)
+	}
+	if v.NextToken != nil {
+		s.WriteString(schemas.GetLogEventsRequest_nextToken, *v.NextToken)
+	}
+	if v.StartFromHead != nil {
+		s.WriteBool(schemas.GetLogEventsRequest_startFromHead, *v.StartFromHead)
+	}
+	if v.StartTime != nil {
+		s.WriteInt64(schemas.GetLogEventsRequest_startTime, *v.StartTime)
+	}
+	if v.Unmask != false {
+		s.WriteBool(schemas.GetLogEventsRequest_unmask, v.Unmask)
+	}
 }
 
 type GetLogEventsOutput struct {
@@ -110,68 +178,59 @@ type GetLogEventsOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *GetLogEventsOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.GetLogEventsResponse)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *GetLogEventsOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.Events != nil {
+		serializeOutputLogEvents(s, schemas.GetLogEventsResponse_events, v.Events)
+	}
+	if v.NextBackwardToken != nil {
+		s.WriteString(schemas.GetLogEventsResponse_nextBackwardToken, *v.NextBackwardToken)
+	}
+	if v.NextForwardToken != nil {
+		s.WriteString(schemas.GetLogEventsResponse_nextForwardToken, *v.NextForwardToken)
+	}
+}
+func (v *GetLogEventsOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, schemas.GetLogEventsResponse, func(s *smithy.Schema) error {
+		switch s {
+		case schemas.GetLogEventsResponse_events:
+			return deserializeOutputLogEvents(d, schemas.GetLogEventsResponse_events, &v.Events)
+		case schemas.GetLogEventsResponse_nextBackwardToken:
+			v.NextBackwardToken = new(string)
+			return d.ReadString(schemas.GetLogEventsResponse_nextBackwardToken, v.NextBackwardToken)
+		case schemas.GetLogEventsResponse_nextForwardToken:
+			v.NextForwardToken = new(string)
+			return d.ReadString(schemas.GetLogEventsResponse_nextForwardToken, v.NextForwardToken)
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationGetLogEventsMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.GetLogEvents, schemas.GetLogEventsRequest, schemas.GetLogEventsResponse)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpGetLogEvents{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.GetLogEvents, schemas.GetLogEventsRequest, schemas.GetLogEventsResponse), output: &GetLogEventsOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpGetLogEvents{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "GetLogEvents"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addOpGetLogEventsValidationMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opGetLogEvents(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -186,15 +245,11 @@ func (c *Client) addOperationGetLogEventsMiddlewares(stack *middleware.Stack, op
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
+	if err = addInterceptors(stack, options); err != nil {
+		return err
+	}
 	return nil
 }
-
-// GetLogEventsAPIClient is a client that implements the GetLogEvents operation.
-type GetLogEventsAPIClient interface {
-	GetLogEvents(context.Context, *GetLogEventsInput, ...func(*Options)) (*GetLogEventsOutput, error)
-}
-
-var _ GetLogEventsAPIClient = (*Client)(nil)
 
 // GetLogEventsPaginatorOptions is the paginator options for GetLogEvents
 type GetLogEventsPaginatorOptions struct {
@@ -261,6 +316,9 @@ func (p *GetLogEventsPaginator) NextPage(ctx context.Context, optFns ...func(*Op
 	}
 	params.Limit = limit
 
+	optFns = append([]func(*Options){
+		addIsPaginatorUserAgent,
+	}, optFns...)
 	result, err := p.client.GetLogEvents(ctx, &params, optFns...)
 	if err != nil {
 		return nil, err
@@ -280,10 +338,9 @@ func (p *GetLogEventsPaginator) NextPage(ctx context.Context, optFns ...func(*Op
 	return result, nil
 }
 
-func newServiceMetadataMiddleware_opGetLogEvents(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "GetLogEvents",
-	}
+// GetLogEventsAPIClient is a client that implements the GetLogEvents operation.
+type GetLogEventsAPIClient interface {
+	GetLogEvents(context.Context, *GetLogEventsInput, ...func(*Options)) (*GetLogEventsOutput, error)
 }
+
+var _ GetLogEventsAPIClient = (*Client)(nil)

@@ -4,41 +4,51 @@ package cloudwatchlogs
 
 import (
 	"context"
-	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // Creates or updates a logical delivery source. A delivery source represents an
 // Amazon Web Services resource that sends logs to an logs delivery destination.
-// The destination can be CloudWatch Logs, Amazon S3, or Firehose. To configure
-// logs delivery between a delivery destination and an Amazon Web Services service
-// that is supported as a delivery source, you must do the following:
+// The destination can be CloudWatch Logs, Amazon S3, Firehose or X-Ray for sending
+// traces.
+//
+// To configure logs delivery between a delivery destination and an Amazon Web
+// Services service that is supported as a delivery source, you must do the
+// following:
+//
 //   - Use PutDeliverySource to create a delivery source, which is a logical object
 //     that represents the resource that is actually sending the logs.
+//
 //   - Use PutDeliveryDestination to create a delivery destination, which is a
 //     logical object that represents the actual delivery destination. For more
-//     information, see PutDeliveryDestination (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDeliveryDestination.html)
-//     .
-//   - If you are delivering logs cross-account, you must use
-//     PutDeliveryDestinationPolicy (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDeliveryDestinationPolicy.html)
-//     in the destination account to assign an IAM policy to the destination. This
-//     policy allows delivery to that destination.
+//     information, see [PutDeliveryDestination].
+//
+//   - If you are delivering logs cross-account, you must use [PutDeliveryDestinationPolicy]in the destination
+//     account to assign an IAM policy to the destination. This policy allows delivery
+//     to that destination.
+//
 //   - Use CreateDelivery to create a delivery by pairing exactly one delivery
-//     source and one delivery destination. For more information, see CreateDelivery (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_CreateDelivery.html)
-//     .
+//     source and one delivery destination. For more information, see [CreateDelivery].
 //
 // You can configure a single delivery source to send logs to multiple
 // destinations by creating multiple deliveries. You can also create multiple
 // deliveries to configure multiple delivery sources to send logs to the same
-// delivery destination. Only some Amazon Web Services services support being
-// configured as a delivery source. These services are listed as Supported [V2
-// Permissions] in the table at Enabling logging from Amazon Web Services services. (https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AWS-logs-and-resource-policy.html)
-// If you use this operation to update an existing delivery source, all the current
-// delivery source parameters are overwritten with the new parameter values that
-// you specify.
+// delivery destination.
+//
+// Only some Amazon Web Services services support being configured as a delivery
+// source. These services are listed as Supported [V2 Permissions] in the table at [Enabling logging from Amazon Web Services services.]
+//
+// If you use this operation to update an existing delivery source, all the
+// current delivery source parameters are overwritten with the new parameter values
+// that you specify.
+//
+// [PutDeliveryDestination]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDeliveryDestination.html
+// [Enabling logging from Amazon Web Services services.]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AWS-logs-and-resource-policy.html
+// [CreateDelivery]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_CreateDelivery.html
+// [PutDeliveryDestinationPolicy]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutDeliveryDestinationPolicy.html
 func (c *Client) PutDeliverySource(ctx context.Context, params *PutDeliverySourceInput, optFns ...func(*Options)) (*PutDeliverySourceOutput, error) {
 	if params == nil {
 		params = &PutDeliverySourceInput{}
@@ -57,11 +67,121 @@ func (c *Client) PutDeliverySource(ctx context.Context, params *PutDeliverySourc
 type PutDeliverySourceInput struct {
 
 	// Defines the type of log that the source is sending.
+	//
+	//   - For Amazon Web Services Amplify, the valid values are ACCESS_LOGS and
+	//   WAF_LOGS .
+	//
+	//   - For Application Load Balancer, the valid values are ALB_ACCESS_LOGS ,
+	//   ALB_CONNECTION_LOGS , and ALB_HEALTH_CHECK_LOGS .
+	//
+	//   - For Amazon Bedrock AgentCore Gateway, the valid values are APPLICATION_LOGS
+	//   and TRACES .
+	//
+	//   - For Amazon Bedrock AgentCore Identity, the valid values are APPLICATION_LOGS
+	//   and TRACES .
+	//
+	//   - For Amazon Bedrock AgentCore Memory, the valid values are APPLICATION_LOGS
+	//   and TRACES .
+	//
+	//   - For Amazon Bedrock AgentCore Payments, the valid values are APPLICATION_LOGS
+	//   and TRACES .
+	//
+	//   - For Amazon Bedrock AgentCore Runtime, the valid values are APPLICATION_LOGS
+	//   , USAGE_LOGS , and TRACES .
+	//
+	//   - For Amazon Bedrock AgentCore Tools, the valid values are APPLICATION_LOGS ,
+	//   USAGE_LOGS , and TRACES .
+	//
+	//   - For Amazon Bedrock Agents, the valid values are APPLICATION_LOGS and
+	//   EVENT_LOGS .
+	//
+	//   - For Amazon Bedrock Knowledge Bases, the valid values are APPLICATION_LOGS
+	//   and TRACES .
+	//
+	//   - For Claude Managed Agents for Amazon Bedrock, the valid value is TRACES .
+	//
+	//   - For CloudFront, the valid value is ACCESS_LOGS .
+	//
+	//   - For query execution logs from CloudWatch Logs Insights, the valid value is
+	//   INSIGHTS_QUERY_LOGS .
+	//
 	//   - For Amazon CodeWhisperer, the valid value is EVENT_LOGS .
-	//   - For IAM Identity Centerr, the valid value is ERROR_LOGS .
+	//
+	//   - For Config, the valid value is AWS_CONFIG_CONFIGURATION_ITEM_LOGS .
+	//
+	//   - For DevOps Agent, the valid value is APPLICATION_LOGS .
+	//
+	//   - For Amazon EKS Auto Mode, the valid values are AUTO_MODE_BLOCK_STORAGE_LOGS
+	//   , AUTO_MODE_COMPUTE_LOGS , AUTO_MODE_IPAM_LOGS , and
+	//   AUTO_MODE_LOAD_BALANCING_LOGS .
+	//
+	//   - For Amazon EKS Capability Logs, the valid values are EKS_CAPABILITY_ACK_LOGS
+	//   , EKS_CAPABILITY_ARGOCD_APPLICATION_LOGS ,
+	//   EKS_CAPABILITY_ARGOCD_APPLICATIONSET_LOGS ,
+	//   EKS_CAPABILITY_ARGOCD_COMMITSERVER_LOGS ,
+	//   EKS_CAPABILITY_ARGOCD_REPOSERVER_LOGS , EKS_CAPABILITY_ARGOCD_SERVER_LOGS ,
+	//   and EKS_CAPABILITY_KRO_LOGS .
+	//
+	//   - For Amazon Web Services Elemental Inference, the valid value is
+	//   APPLICATION_LOGS .
+	//
+	//   - For Elemental MediaPackage, the valid values are EGRESS_ACCESS_LOGS and
+	//   INGRESS_ACCESS_LOGS .
+	//
+	//   - For Elemental MediaTailor, the valid values are AD_DECISION_SERVER_LOGS ,
+	//   MANIFEST_SERVICE_LOGS , and TRANSCODE_LOGS .
+	//
+	//   - For Amazon ECS, the valid value is ACTION_LOGS .
+	//
+	//   - For Entity Resolution, the valid value is WORKFLOW_LOGS .
+	//
+	//   - For Amazon EventBridge Event Bus (Custom), the valid values are INFO_LOGS
+	//   and ERROR_LOGS .
+	//
+	//   - For Amazon GameLift Servers, the valid value is QUEUE_PLACEMENT_LOGS .
+	//
+	//   - For IAM Identity Center, the valid value is ERROR_LOGS .
+	//
+	//   - For Network Firewall Proxy, the valid values are ALERT_LOGS , ALLOW_LOGS ,
+	//   and DENY_LOGS .
+	//
+	//   - For Network Load Balancer, the valid value is NLB_ACCESS_LOGS .
+	//
+	//   - For PCS, the valid values are PCS_SCHEDULER_LOGS , PCS_JOBCOMP_LOGS ,
+	//   PCS_SCHEDULER_AUDIT_LOGS , and PCS_SCALING_LOGS .
+	//
+	//   - For Amazon Q, the valid values are EVENT_LOGS and SYNC_JOB_LOGS .
+	//
+	//   - For Amazon Q in Connect AI agents, the valid value is EVENT_LOGS .
+	//
+	//   - For Quick, the valid values are AGENT_HOURS_LOGS , AGENT_METADATA_LOGS ,
+	//   APPS_LOGS , CHAT_LOGS , DLP_LOGS , FEEDBACK_LOGS , INDEX_USAGE_LOGS , and
+	//   KB_FILE_SYNC_LOGS .
+	//
+	//   - For Route 53 Global Resolver, the valid value is GLOBAL_RESOLVER_LOGS .
+	//
+	//   - For Amazon Web Services RTB Fabric, the valid value is APPLICATION_LOGS .
+	//
+	//   - For Amazon S3, the valid value is S3_SERVER_ACCESS_LOGS .
+	//
+	//   - For Amazon Web Services Security Hub, the valid value is
+	//   SECURITY_FINDING_LOGS .
+	//
+	//   - For Amazon Web Services Security Hub CSPM, the valid value is
+	//   SECURITY_FINDING_LOGS .
+	//
+	//   - For Amazon SES mail manager, the valid values are APPLICATION_LOGS and
+	//   TRAFFIC_POLICY_DEBUG_LOGS .
+	//
+	//   - For Amazon Web Services Shield Advanced, the valid value is FLOW_LOGS .
+	//
+	//   - For Amazon VPC Route Server, the valid value is EVENT_LOGS .
+	//
 	//   - For Amazon WorkMail, the valid values are ACCESS_CONTROL_LOGS ,
-	//   AUTHENTICATION_LOGS , WORKMAIL_AVAILABILITY_PROVIDER_LOGS , and
-	//   WORKMAIL_MAILBOX_ACCESS_LOGS .
+	//   AUTHENTICATION_LOGS , WORKMAIL_AVAILABILITY_PROVIDER_LOGS ,
+	//   WORKMAIL_MAILBOX_ACCESS_LOGS , and WORKMAIL_PERSONAL_ACCESS_TOKEN_LOGS .
+	//
+	//   - For Amazon WorkSpaces, the valid value is AGENTIC_WS_USAGE_LOGS .
 	//
 	// This member is required.
 	LogType *string
@@ -76,14 +196,55 @@ type PutDeliverySourceInput struct {
 	// logs. For example,
 	// arn:aws:workmail:us-east-1:123456789012:organization/m-1234EXAMPLEabcd1234abcd1234abcd1234
 	//
+	// For the SECURITY_FINDING_LOGS logType, use a wildcard ARN for the hub resource.
+	// For Amazon Web Services Security Hub CSPM, use
+	// arn:aws:securityhub:us-east-1:111122223333:hub/* and for Amazon Web Services
+	// Security Hub, use arn:aws:securityhub:us-east-1:111122223333:hubv2/*
+	//
+	// For the INSIGHTS_QUERY_LOGS log type, use a wildcard log group ARN, such as
+	// arn:aws:logs:us-east-1:111122223333:log-group:* . Amazon Web Services does not
+	// support a specific log group ARN for this log type.
+	//
 	// This member is required.
 	ResourceArn *string
 
-	// An optional list of key-value pairs to associate with the resource. For more
-	// information about tagging, see Tagging Amazon Web Services resources (https://docs.aws.amazon.com/general/latest/gr/aws_tagging.html)
+	// A map of key-value pairs to configure the delivery source. Both keys and values
+	// must be between 1 and 255 characters in length. For example, {"samplingRate":
+	// "50"} .
+	DeliverySourceConfiguration map[string]string
+
+	// An optional list of key-value pairs to associate with the resource.
+	//
+	// For more information about tagging, see [Tagging Amazon Web Services resources]
+	//
+	// [Tagging Amazon Web Services resources]: https://docs.aws.amazon.com/general/latest/gr/aws_tagging.html
 	Tags map[string]string
 
 	noSmithyDocumentSerde
+}
+
+func (v *PutDeliverySourceInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutDeliverySourceRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutDeliverySourceInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.DeliverySourceConfiguration != nil {
+		serializeDeliverySourceConfiguration(s, schemas.PutDeliverySourceRequest_deliverySourceConfiguration, v.DeliverySourceConfiguration)
+	}
+	if v.LogType != nil {
+		s.WriteString(schemas.PutDeliverySourceRequest_logType, *v.LogType)
+	}
+	if v.Name != nil {
+		s.WriteString(schemas.PutDeliverySourceRequest_name, *v.Name)
+	}
+	if v.ResourceArn != nil {
+		s.WriteString(schemas.PutDeliverySourceRequest_resourceArn, *v.ResourceArn)
+	}
+	if v.Tags != nil {
+		serializeTags(s, schemas.PutDeliverySourceRequest_tags, v.Tags)
+	}
 }
 
 type PutDeliverySourceOutput struct {
@@ -98,68 +259,50 @@ type PutDeliverySourceOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *PutDeliverySourceOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutDeliverySourceResponse)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutDeliverySourceOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.DeliverySource != nil {
+		s.WriteStruct(schemas.PutDeliverySourceResponse_deliverySource)
+		v.DeliverySource.SerializeMembers(s)
+		s.CloseStruct()
+	}
+}
+func (v *PutDeliverySourceOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, schemas.PutDeliverySourceResponse, func(s *smithy.Schema) error {
+		switch s {
+		case schemas.PutDeliverySourceResponse_deliverySource:
+			v.DeliverySource = &types.DeliverySource{}
+			return v.DeliverySource.Deserialize(d)
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationPutDeliverySourceMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutDeliverySource, schemas.PutDeliverySourceRequest, schemas.PutDeliverySourceResponse)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpPutDeliverySource{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutDeliverySource, schemas.PutDeliverySourceRequest, schemas.PutDeliverySourceResponse), output: &PutDeliverySourceOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpPutDeliverySource{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "PutDeliverySource"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addOpPutDeliverySourceValidationMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opPutDeliverySource(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -174,13 +317,8 @@ func (c *Client) addOperationPutDeliverySourceMiddlewares(stack *middleware.Stac
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
-	return nil
-}
-
-func newServiceMetadataMiddleware_opPutDeliverySource(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "PutDeliverySource",
+	if err = addInterceptors(stack, options); err != nil {
+		return err
 	}
+	return nil
 }
