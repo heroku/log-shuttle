@@ -2,6 +2,29 @@
 
 package types
 
+type ActionStatus string
+
+// Enum values for ActionStatus
+const (
+	ActionStatusInProgress  ActionStatus = "IN_PROGRESS"
+	ActionStatusClientError ActionStatus = "CLIENT_ERROR"
+	ActionStatusFailed      ActionStatus = "FAILED"
+	ActionStatusComplete    ActionStatus = "COMPLETE"
+)
+
+// Values returns all known values for ActionStatus. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (ActionStatus) Values() []ActionStatus {
+	return []ActionStatus{
+		"IN_PROGRESS",
+		"CLIENT_ERROR",
+		"FAILED",
+		"COMPLETE",
+	}
+}
+
 type AnomalyDetectorStatus string
 
 // Enum values for AnomalyDetectorStatus
@@ -15,8 +38,9 @@ const (
 )
 
 // Values returns all known values for AnomalyDetectorStatus. Note that this can
-// be expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// be expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (AnomalyDetectorStatus) Values() []AnomalyDetectorStatus {
 	return []AnomalyDetectorStatus{
 		"INITIALIZING",
@@ -39,8 +63,9 @@ const (
 )
 
 // Values returns all known values for DataProtectionStatus. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (DataProtectionStatus) Values() []DataProtectionStatus {
 	return []DataProtectionStatus{
 		"ACTIVATED",
@@ -54,19 +79,84 @@ type DeliveryDestinationType string
 
 // Enum values for DeliveryDestinationType
 const (
-	DeliveryDestinationTypeS3  DeliveryDestinationType = "S3"
-	DeliveryDestinationTypeCwl DeliveryDestinationType = "CWL"
-	DeliveryDestinationTypeFh  DeliveryDestinationType = "FH"
+	DeliveryDestinationTypeS3   DeliveryDestinationType = "S3"
+	DeliveryDestinationTypeCwl  DeliveryDestinationType = "CWL"
+	DeliveryDestinationTypeFh   DeliveryDestinationType = "FH"
+	DeliveryDestinationTypeXray DeliveryDestinationType = "XRAY"
 )
 
 // Values returns all known values for DeliveryDestinationType. Note that this can
-// be expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// be expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (DeliveryDestinationType) Values() []DeliveryDestinationType {
 	return []DeliveryDestinationType{
 		"S3",
 		"CWL",
 		"FH",
+		"XRAY",
+	}
+}
+
+type DeliverySourceConfigurationSchemaValueType string
+
+// Enum values for DeliverySourceConfigurationSchemaValueType
+const (
+	DeliverySourceConfigurationSchemaValueTypeString  DeliverySourceConfigurationSchemaValueType = "string"
+	DeliverySourceConfigurationSchemaValueTypeBoolean DeliverySourceConfigurationSchemaValueType = "boolean"
+	DeliverySourceConfigurationSchemaValueTypeInt     DeliverySourceConfigurationSchemaValueType = "int"
+	DeliverySourceConfigurationSchemaValueTypeDouble  DeliverySourceConfigurationSchemaValueType = "double"
+	DeliverySourceConfigurationSchemaValueTypeLong    DeliverySourceConfigurationSchemaValueType = "long"
+)
+
+// Values returns all known values for DeliverySourceConfigurationSchemaValueType.
+// Note that this can be expanded in the future, and so it is only as up to date as
+// the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (DeliverySourceConfigurationSchemaValueType) Values() []DeliverySourceConfigurationSchemaValueType {
+	return []DeliverySourceConfigurationSchemaValueType{
+		"string",
+		"boolean",
+		"int",
+		"double",
+		"long",
+	}
+}
+
+type DeliverySourceStatus string
+
+// Enum values for DeliverySourceStatus
+const (
+	DeliverySourceStatusActive   DeliverySourceStatus = "ACTIVE"
+	DeliverySourceStatusInactive DeliverySourceStatus = "INACTIVE"
+)
+
+// Values returns all known values for DeliverySourceStatus. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (DeliverySourceStatus) Values() []DeliverySourceStatus {
+	return []DeliverySourceStatus{
+		"ACTIVE",
+		"INACTIVE",
+	}
+}
+
+type DeliverySourceStatusReason string
+
+// Enum values for DeliverySourceStatusReason
+const (
+	DeliverySourceStatusReasonResourceDeleted DeliverySourceStatusReason = "RESOURCE_DELETED"
+)
+
+// Values returns all known values for DeliverySourceStatusReason. Note that this
+// can be expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (DeliverySourceStatusReason) Values() []DeliverySourceStatusReason {
+	return []DeliverySourceStatusReason{
+		"RESOURCE_DELETED",
 	}
 }
 
@@ -79,12 +169,42 @@ const (
 )
 
 // Values returns all known values for Distribution. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (Distribution) Values() []Distribution {
 	return []Distribution{
 		"Random",
 		"ByLogStream",
+	}
+}
+
+type EntityRejectionErrorType string
+
+// Enum values for EntityRejectionErrorType
+const (
+	EntityRejectionErrorTypeInvalidEntity           EntityRejectionErrorType = "InvalidEntity"
+	EntityRejectionErrorTypeInvalidTypeValue        EntityRejectionErrorType = "InvalidTypeValue"
+	EntityRejectionErrorTypeInvalidKeyAttribute     EntityRejectionErrorType = "InvalidKeyAttributes"
+	EntityRejectionErrorTypeInvalidAttributes       EntityRejectionErrorType = "InvalidAttributes"
+	EntityRejectionErrorTypeEntitySizeTooLarge      EntityRejectionErrorType = "EntitySizeTooLarge"
+	EntityRejectionErrorTypeUnsupportedLogGroupType EntityRejectionErrorType = "UnsupportedLogGroupType"
+	EntityRejectionErrorTypeMissingRequiredFields   EntityRejectionErrorType = "MissingRequiredFields"
+)
+
+// Values returns all known values for EntityRejectionErrorType. Note that this
+// can be expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (EntityRejectionErrorType) Values() []EntityRejectionErrorType {
+	return []EntityRejectionErrorType{
+		"InvalidEntity",
+		"InvalidTypeValue",
+		"InvalidKeyAttributes",
+		"InvalidAttributes",
+		"EntitySizeTooLarge",
+		"UnsupportedLogGroupType",
+		"MissingRequiredFields",
 	}
 }
 
@@ -101,8 +221,9 @@ const (
 )
 
 // Values returns all known values for EvaluationFrequency. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (EvaluationFrequency) Values() []EvaluationFrequency {
 	return []EvaluationFrequency{
 		"ONE_MIN",
@@ -111,6 +232,56 @@ func (EvaluationFrequency) Values() []EvaluationFrequency {
 		"FIFTEEN_MIN",
 		"THIRTY_MIN",
 		"ONE_HOUR",
+	}
+}
+
+type EventSource string
+
+// Enum values for EventSource
+const (
+	EventSourceCloudTrail      EventSource = "CloudTrail"
+	EventSourceRoute53Resolver EventSource = "Route53Resolver"
+	EventSourceVpcFlow         EventSource = "VPCFlow"
+	EventSourceEksAudit        EventSource = "EKSAudit"
+	EventSourceAwswaf          EventSource = "AWSWAF"
+)
+
+// Values returns all known values for EventSource. Note that this can be expanded
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (EventSource) Values() []EventSource {
+	return []EventSource{
+		"CloudTrail",
+		"Route53Resolver",
+		"VPCFlow",
+		"EKSAudit",
+		"AWSWAF",
+	}
+}
+
+type ExecutionStatus string
+
+// Enum values for ExecutionStatus
+const (
+	ExecutionStatusRunning      ExecutionStatus = "Running"
+	ExecutionStatusInvalidQuery ExecutionStatus = "InvalidQuery"
+	ExecutionStatusComplete     ExecutionStatus = "Complete"
+	ExecutionStatusFailed       ExecutionStatus = "Failed"
+	ExecutionStatusTimeout      ExecutionStatus = "Timeout"
+)
+
+// Values returns all known values for ExecutionStatus. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (ExecutionStatus) Values() []ExecutionStatus {
+	return []ExecutionStatus{
+		"Running",
+		"InvalidQuery",
+		"Complete",
+		"Failed",
+		"Timeout",
 	}
 }
 
@@ -127,8 +298,9 @@ const (
 )
 
 // Values returns all known values for ExportTaskStatusCode. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (ExportTaskStatusCode) Values() []ExportTaskStatusCode {
 	return []ExportTaskStatusCode{
 		"CANCELLED",
@@ -140,6 +312,109 @@ func (ExportTaskStatusCode) Values() []ExportTaskStatusCode {
 	}
 }
 
+type FlattenedElement string
+
+// Enum values for FlattenedElement
+const (
+	FlattenedElementFirst FlattenedElement = "first"
+	FlattenedElementLast  FlattenedElement = "last"
+)
+
+// Values returns all known values for FlattenedElement. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (FlattenedElement) Values() []FlattenedElement {
+	return []FlattenedElement{
+		"first",
+		"last",
+	}
+}
+
+type ImportStatus string
+
+// Enum values for ImportStatus
+const (
+	ImportStatusInProgress ImportStatus = "IN_PROGRESS"
+	ImportStatusCancelled  ImportStatus = "CANCELLED"
+	ImportStatusCompleted  ImportStatus = "COMPLETED"
+	ImportStatusFailed     ImportStatus = "FAILED"
+)
+
+// Values returns all known values for ImportStatus. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (ImportStatus) Values() []ImportStatus {
+	return []ImportStatus{
+		"IN_PROGRESS",
+		"CANCELLED",
+		"COMPLETED",
+		"FAILED",
+	}
+}
+
+type IndexCategory string
+
+// Enum values for IndexCategory
+const (
+	IndexCategoryDefault  IndexCategory = "DEFAULT"
+	IndexCategoryCustom   IndexCategory = "CUSTOM"
+	IndexCategoryAuto     IndexCategory = "AUTO"
+	IndexCategoryInactive IndexCategory = "INACTIVE"
+)
+
+// Values returns all known values for IndexCategory. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (IndexCategory) Values() []IndexCategory {
+	return []IndexCategory{
+		"DEFAULT",
+		"CUSTOM",
+		"AUTO",
+		"INACTIVE",
+	}
+}
+
+type IndexSource string
+
+// Enum values for IndexSource
+const (
+	IndexSourceAccount  IndexSource = "ACCOUNT"
+	IndexSourceLogGroup IndexSource = "LOG_GROUP"
+)
+
+// Values returns all known values for IndexSource. Note that this can be expanded
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (IndexSource) Values() []IndexSource {
+	return []IndexSource{
+		"ACCOUNT",
+		"LOG_GROUP",
+	}
+}
+
+type IndexType string
+
+// Enum values for IndexType
+const (
+	IndexTypeFacet      IndexType = "FACET"
+	IndexTypeFieldIndex IndexType = "FIELD_INDEX"
+)
+
+// Values returns all known values for IndexType. Note that this can be expanded
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (IndexType) Values() []IndexType {
+	return []IndexType{
+		"FACET",
+		"FIELD_INDEX",
+	}
+}
+
 type InheritedProperty string
 
 // Enum values for InheritedProperty
@@ -148,11 +423,70 @@ const (
 )
 
 // Values returns all known values for InheritedProperty. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (InheritedProperty) Values() []InheritedProperty {
 	return []InheritedProperty{
 		"ACCOUNT_DATA_PROTECTION",
+	}
+}
+
+type IntegrationStatus string
+
+// Enum values for IntegrationStatus
+const (
+	IntegrationStatusProvisioning IntegrationStatus = "PROVISIONING"
+	IntegrationStatusActive       IntegrationStatus = "ACTIVE"
+	IntegrationStatusFailed       IntegrationStatus = "FAILED"
+)
+
+// Values returns all known values for IntegrationStatus. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (IntegrationStatus) Values() []IntegrationStatus {
+	return []IntegrationStatus{
+		"PROVISIONING",
+		"ACTIVE",
+		"FAILED",
+	}
+}
+
+type IntegrationType string
+
+// Enum values for IntegrationType
+const (
+	IntegrationTypeOpensearch IntegrationType = "OPENSEARCH"
+)
+
+// Values returns all known values for IntegrationType. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (IntegrationType) Values() []IntegrationType {
+	return []IntegrationType{
+		"OPENSEARCH",
+	}
+}
+
+type ListAggregateLogGroupSummariesGroupBy string
+
+// Enum values for ListAggregateLogGroupSummariesGroupBy
+const (
+	ListAggregateLogGroupSummariesGroupByDataSourceNameTypeAndFormat ListAggregateLogGroupSummariesGroupBy = "DATA_SOURCE_NAME_TYPE_AND_FORMAT"
+	ListAggregateLogGroupSummariesGroupByDataSourceNameAndType       ListAggregateLogGroupSummariesGroupBy = "DATA_SOURCE_NAME_AND_TYPE"
+)
+
+// Values returns all known values for ListAggregateLogGroupSummariesGroupBy. Note
+// that this can be expanded in the future, and so it is only as up to date as the
+// client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (ListAggregateLogGroupSummariesGroupBy) Values() []ListAggregateLogGroupSummariesGroupBy {
+	return []ListAggregateLogGroupSummariesGroupBy{
+		"DATA_SOURCE_NAME_TYPE_AND_FORMAT",
+		"DATA_SOURCE_NAME_AND_TYPE",
 	}
 }
 
@@ -162,15 +496,61 @@ type LogGroupClass string
 const (
 	LogGroupClassStandard         LogGroupClass = "STANDARD"
 	LogGroupClassInfrequentAccess LogGroupClass = "INFREQUENT_ACCESS"
+	LogGroupClassDelivery         LogGroupClass = "DELIVERY"
+	LogGroupClassEssentials       LogGroupClass = "ESSENTIALS"
 )
 
 // Values returns all known values for LogGroupClass. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (LogGroupClass) Values() []LogGroupClass {
 	return []LogGroupClass{
 		"STANDARD",
 		"INFREQUENT_ACCESS",
+		"DELIVERY",
+		"ESSENTIALS",
+	}
+}
+
+type OCSFVersion string
+
+// Enum values for OCSFVersion
+const (
+	OCSFVersionV11 OCSFVersion = "V1.1"
+	OCSFVersionV15 OCSFVersion = "V1.5"
+)
+
+// Values returns all known values for OCSFVersion. Note that this can be expanded
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (OCSFVersion) Values() []OCSFVersion {
+	return []OCSFVersion{
+		"V1.1",
+		"V1.5",
+	}
+}
+
+type OpenSearchResourceStatusType string
+
+// Enum values for OpenSearchResourceStatusType
+const (
+	OpenSearchResourceStatusTypeActive   OpenSearchResourceStatusType = "ACTIVE"
+	OpenSearchResourceStatusTypeNotFound OpenSearchResourceStatusType = "NOT_FOUND"
+	OpenSearchResourceStatusTypeError    OpenSearchResourceStatusType = "ERROR"
+)
+
+// Values returns all known values for OpenSearchResourceStatusType. Note that
+// this can be expanded in the future, and so it is only as up to date as the
+// client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (OpenSearchResourceStatusType) Values() []OpenSearchResourceStatusType {
+	return []OpenSearchResourceStatusType{
+		"ACTIVE",
+		"NOT_FOUND",
+		"ERROR",
 	}
 }
 
@@ -183,8 +563,9 @@ const (
 )
 
 // Values returns all known values for OrderBy. Note that this can be expanded in
-// the future, and so it is only as up to date as the client. The ordering of this
-// slice is not guaranteed to be stable across updates.
+// the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (OrderBy) Values() []OrderBy {
 	return []OrderBy{
 		"LogStreamName",
@@ -204,8 +585,9 @@ const (
 )
 
 // Values returns all known values for OutputFormat. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (OutputFormat) Values() []OutputFormat {
 	return []OutputFormat{
 		"json",
@@ -216,21 +598,70 @@ func (OutputFormat) Values() []OutputFormat {
 	}
 }
 
+type PolicyScope string
+
+// Enum values for PolicyScope
+const (
+	PolicyScopeAccount  PolicyScope = "ACCOUNT"
+	PolicyScopeResource PolicyScope = "RESOURCE"
+)
+
+// Values returns all known values for PolicyScope. Note that this can be expanded
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (PolicyScope) Values() []PolicyScope {
+	return []PolicyScope{
+		"ACCOUNT",
+		"RESOURCE",
+	}
+}
+
 type PolicyType string
 
 // Enum values for PolicyType
 const (
 	PolicyTypeDataProtectionPolicy     PolicyType = "DATA_PROTECTION_POLICY"
 	PolicyTypeSubscriptionFilterPolicy PolicyType = "SUBSCRIPTION_FILTER_POLICY"
+	PolicyTypeFieldIndexPolicy         PolicyType = "FIELD_INDEX_POLICY"
+	PolicyTypeTransformerPolicy        PolicyType = "TRANSFORMER_POLICY"
+	PolicyTypeMetricExtractionPolicy   PolicyType = "METRIC_EXTRACTION_POLICY"
+	PolicyTypeRetentionPolicy          PolicyType = "RETENTION_POLICY"
 )
 
 // Values returns all known values for PolicyType. Note that this can be expanded
-// in the future, and so it is only as up to date as the client. The ordering of
-// this slice is not guaranteed to be stable across updates.
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (PolicyType) Values() []PolicyType {
 	return []PolicyType{
 		"DATA_PROTECTION_POLICY",
 		"SUBSCRIPTION_FILTER_POLICY",
+		"FIELD_INDEX_POLICY",
+		"TRANSFORMER_POLICY",
+		"METRIC_EXTRACTION_POLICY",
+		"RETENTION_POLICY",
+	}
+}
+
+type QueryLanguage string
+
+// Enum values for QueryLanguage
+const (
+	QueryLanguageCwli QueryLanguage = "CWLI"
+	QueryLanguageSql  QueryLanguage = "SQL"
+	QueryLanguagePpl  QueryLanguage = "PPL"
+)
+
+// Values returns all known values for QueryLanguage. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (QueryLanguage) Values() []QueryLanguage {
+	return []QueryLanguage{
+		"CWLI",
+		"SQL",
+		"PPL",
 	}
 }
 
@@ -248,8 +679,9 @@ const (
 )
 
 // Values returns all known values for QueryStatus. Note that this can be expanded
-// in the future, and so it is only as up to date as the client. The ordering of
-// this slice is not guaranteed to be stable across updates.
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (QueryStatus) Values() []QueryStatus {
 	return []QueryStatus{
 		"Scheduled",
@@ -262,6 +694,88 @@ func (QueryStatus) Values() []QueryStatus {
 	}
 }
 
+type S3TableIntegrationSourceStatus string
+
+// Enum values for S3TableIntegrationSourceStatus
+const (
+	S3TableIntegrationSourceStatusActive                     S3TableIntegrationSourceStatus = "ACTIVE"
+	S3TableIntegrationSourceStatusUnhealthy                  S3TableIntegrationSourceStatus = "UNHEALTHY"
+	S3TableIntegrationSourceStatusFailed                     S3TableIntegrationSourceStatus = "FAILED"
+	S3TableIntegrationSourceStatusDataSourceDeleteInProgress S3TableIntegrationSourceStatus = "DATA_SOURCE_DELETE_IN_PROGRESS"
+)
+
+// Values returns all known values for S3TableIntegrationSourceStatus. Note that
+// this can be expanded in the future, and so it is only as up to date as the
+// client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (S3TableIntegrationSourceStatus) Values() []S3TableIntegrationSourceStatus {
+	return []S3TableIntegrationSourceStatus{
+		"ACTIVE",
+		"UNHEALTHY",
+		"FAILED",
+		"DATA_SOURCE_DELETE_IN_PROGRESS",
+	}
+}
+
+type ScheduledQueryDestinationType string
+
+// Enum values for ScheduledQueryDestinationType
+const (
+	ScheduledQueryDestinationTypeS3          ScheduledQueryDestinationType = "S3"
+	ScheduledQueryDestinationTypeLookupTable ScheduledQueryDestinationType = "LOOKUP_TABLE"
+)
+
+// Values returns all known values for ScheduledQueryDestinationType. Note that
+// this can be expanded in the future, and so it is only as up to date as the
+// client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (ScheduledQueryDestinationType) Values() []ScheduledQueryDestinationType {
+	return []ScheduledQueryDestinationType{
+		"S3",
+		"LOOKUP_TABLE",
+	}
+}
+
+type ScheduledQueryState string
+
+// Enum values for ScheduledQueryState
+const (
+	ScheduledQueryStateEnabled  ScheduledQueryState = "ENABLED"
+	ScheduledQueryStateDisabled ScheduledQueryState = "DISABLED"
+)
+
+// Values returns all known values for ScheduledQueryState. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (ScheduledQueryState) Values() []ScheduledQueryState {
+	return []ScheduledQueryState{
+		"ENABLED",
+		"DISABLED",
+	}
+}
+
+type ScheduleType string
+
+// Enum values for ScheduleType
+const (
+	ScheduleTypeCustomerManaged ScheduleType = "CUSTOMER_MANAGED"
+	ScheduleTypeAwsManaged      ScheduleType = "AWS_MANAGED"
+)
+
+// Values returns all known values for ScheduleType. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (ScheduleType) Values() []ScheduleType {
+	return []ScheduleType{
+		"CUSTOMER_MANAGED",
+		"AWS_MANAGED",
+	}
+}
+
 type Scope string
 
 // Enum values for Scope
@@ -270,8 +784,9 @@ const (
 )
 
 // Values returns all known values for Scope. Note that this can be expanded in
-// the future, and so it is only as up to date as the client. The ordering of this
-// slice is not guaranteed to be stable across updates.
+// the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (Scope) Values() []Scope {
 	return []Scope{
 		"ALL",
@@ -312,8 +827,9 @@ const (
 )
 
 // Values returns all known values for StandardUnit. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (StandardUnit) Values() []StandardUnit {
 	return []StandardUnit{
 		"Seconds",
@@ -356,13 +872,33 @@ const (
 )
 
 // Values returns all known values for State. Note that this can be expanded in
-// the future, and so it is only as up to date as the client. The ordering of this
-// slice is not guaranteed to be stable across updates.
+// the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (State) Values() []State {
 	return []State{
 		"Active",
 		"Suppressed",
 		"Baseline",
+	}
+}
+
+type StorageTier string
+
+// Enum values for StorageTier
+const (
+	StorageTierStandard           StorageTier = "STANDARD"
+	StorageTierIntelligentTiering StorageTier = "INTELLIGENT_TIERING"
+)
+
+// Values returns all known values for StorageTier. Note that this can be expanded
+// in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (StorageTier) Values() []StorageTier {
+	return []StorageTier{
+		"STANDARD",
+		"INTELLIGENT_TIERING",
 	}
 }
 
@@ -375,8 +911,9 @@ const (
 )
 
 // Values returns all known values for SuppressionState. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (SuppressionState) Values() []SuppressionState {
 	return []SuppressionState{
 		"SUPPRESSED",
@@ -393,8 +930,9 @@ const (
 )
 
 // Values returns all known values for SuppressionType. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (SuppressionType) Values() []SuppressionType {
 	return []SuppressionType{
 		"LIMITED",
@@ -412,12 +950,53 @@ const (
 )
 
 // Values returns all known values for SuppressionUnit. Note that this can be
-// expanded in the future, and so it is only as up to date as the client. The
-// ordering of this slice is not guaranteed to be stable across updates.
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
 func (SuppressionUnit) Values() []SuppressionUnit {
 	return []SuppressionUnit{
 		"SECONDS",
 		"MINUTES",
 		"HOURS",
+	}
+}
+
+type SyslogSourceType string
+
+// Enum values for SyslogSourceType
+const (
+	SyslogSourceTypeVpce SyslogSourceType = "VPCE"
+)
+
+// Values returns all known values for SyslogSourceType. Note that this can be
+// expanded in the future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (SyslogSourceType) Values() []SyslogSourceType {
+	return []SyslogSourceType{
+		"VPCE",
+	}
+}
+
+type Type string
+
+// Enum values for Type
+const (
+	TypeBoolean Type = "boolean"
+	TypeInteger Type = "integer"
+	TypeDouble  Type = "double"
+	TypeString  Type = "string"
+)
+
+// Values returns all known values for Type. Note that this can be expanded in the
+// future, and so it is only as up to date as the client.
+//
+// The ordering of this slice is not guaranteed to be stable across updates.
+func (Type) Values() []Type {
+	return []Type{
+		"boolean",
+		"integer",
+		"double",
+		"string",
 	}
 }

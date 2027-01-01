@@ -4,28 +4,43 @@ package cloudwatchlogs
 
 import (
 	"context"
-	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // Creates or updates a metric filter and associates it with the specified log
 // group. With metric filters, you can configure rules to extract metric data from
-// log events ingested through PutLogEvents (https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutLogEvents.html)
-// . The maximum number of metric filters that can be associated with a log group
-// is 100. When you create a metric filter, you can also optionally assign a unit
-// and dimensions to the metric that is created. Metrics extracted from log events
-// are charged as custom metrics. To prevent unexpected high charges, do not
-// specify high-cardinality fields such as IPAddress or requestID as dimensions.
-// Each different value found for a dimension is treated as a separate metric and
-// accrues charges as a separate custom metric. CloudWatch Logs might disable a
-// metric filter if it generates 1,000 different name/value pairs for your
-// specified dimensions within one hour. You can also set up a billing alarm to
-// alert you if your charges are higher than expected. For more information, see
-// Creating a Billing Alarm to Monitor Your Estimated Amazon Web Services Charges (https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/monitor_estimated_charges_with_cloudwatch.html)
-// .
+// log events ingested through [PutLogEvents].
+//
+// The maximum number of metric filters that can be associated with a log group is
+// 100.
+//
+// Using regular expressions in filter patterns is supported. For these filters,
+// there is a quota of two regular expression patterns within a single filter
+// pattern. There is also a quota of five regular expression patterns per log
+// group. For more information about using regular expressions in filter patterns,
+// see [Filter pattern syntax for metric filters, subscription filters, filter log events, and Live Tail].
+//
+// When you create a metric filter, you can also optionally assign a unit and
+// dimensions to the metric that is created.
+//
+// Metrics extracted from log events are charged as custom metrics. To prevent
+// unexpected high charges, do not specify high-cardinality fields such as
+// IPAddress or requestID as dimensions. Each different value found for a
+// dimension is treated as a separate metric and accrues charges as a separate
+// custom metric.
+//
+// CloudWatch Logs might disable a metric filter if it generates 1,000 different
+// name/value pairs for your specified dimensions within one hour.
+//
+// You can also set up a billing alarm to alert you if your charges are higher
+// than expected. For more information, see [Creating a Billing Alarm to Monitor Your Estimated Amazon Web Services Charges].
+//
+// [Creating a Billing Alarm to Monitor Your Estimated Amazon Web Services Charges]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/monitor_estimated_charges_with_cloudwatch.html
+// [PutLogEvents]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutLogEvents.html
+// [Filter pattern syntax for metric filters, subscription filters, filter log events, and Live Tail]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html
 func (c *Client) PutMetricFilter(ctx context.Context, params *PutMetricFilterInput, optFns ...func(*Options)) (*PutMetricFilterOutput, error) {
 	if params == nil {
 		params = &PutMetricFilterInput{}
@@ -63,7 +78,60 @@ type PutMetricFilterInput struct {
 	// This member is required.
 	MetricTransformations []types.MetricTransformation
 
+	// This parameter is valid only for log groups that have an active log
+	// transformer. For more information about log transformers, see [PutTransformer].
+	//
+	// If the log group uses either a log-group level or account-level transformer,
+	// and you specify true , the metric filter will be applied on the transformed
+	// version of the log events instead of the original ingested log events.
+	//
+	// [PutTransformer]: https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutTransformer.html
+	ApplyOnTransformedLogs bool
+
+	// A list of system fields to emit as additional dimensions in the generated
+	// metrics. Valid values are @aws.account and @aws.region . These dimensions help
+	// identify the source of centralized log data and count toward the total dimension
+	// limit for metric filters.
+	EmitSystemFieldDimensions []string
+
+	// A filter expression that specifies which log events should be processed by this
+	// metric filter based on system fields such as source account and source region.
+	// Uses selection criteria syntax with operators like = , != , AND , OR , IN , NOT
+	// IN . Example: @aws.region = "us-east-1" or @aws.account IN ["123456789012",
+	// "987654321098"] . Maximum length: 2000 characters.
+	FieldSelectionCriteria *string
+
 	noSmithyDocumentSerde
+}
+
+func (v *PutMetricFilterInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutMetricFilterRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutMetricFilterInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.ApplyOnTransformedLogs != false {
+		s.WriteBool(schemas.PutMetricFilterRequest_applyOnTransformedLogs, v.ApplyOnTransformedLogs)
+	}
+	if v.EmitSystemFieldDimensions != nil {
+		serializeEmitSystemFields(s, schemas.PutMetricFilterRequest_emitSystemFieldDimensions, v.EmitSystemFieldDimensions)
+	}
+	if v.FieldSelectionCriteria != nil {
+		s.WriteString(schemas.PutMetricFilterRequest_fieldSelectionCriteria, *v.FieldSelectionCriteria)
+	}
+	if v.FilterName != nil {
+		s.WriteString(schemas.PutMetricFilterRequest_filterName, *v.FilterName)
+	}
+	if v.FilterPattern != nil {
+		s.WriteString(schemas.PutMetricFilterRequest_filterPattern, *v.FilterPattern)
+	}
+	if v.LogGroupName != nil {
+		s.WriteString(schemas.PutMetricFilterRequest_logGroupName, *v.LogGroupName)
+	}
+	if v.MetricTransformations != nil {
+		serializeMetricTransformations(s, schemas.PutMetricFilterRequest_metricTransformations, v.MetricTransformations)
+	}
 }
 
 type PutMetricFilterOutput struct {
@@ -73,68 +141,42 @@ type PutMetricFilterOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *PutMetricFilterOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(nil)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutMetricFilterOutput) SerializeMembers(s smithy.ShapeSerializer) {
+}
+func (v *PutMetricFilterOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, nil, func(s *smithy.Schema) error {
+		switch s {
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationPutMetricFilterMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutMetricFilter, schemas.PutMetricFilterRequest, nil)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpPutMetricFilter{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutMetricFilter, schemas.PutMetricFilterRequest, nil), output: &PutMetricFilterOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpPutMetricFilter{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "PutMetricFilter"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addOpPutMetricFilterValidationMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opPutMetricFilter(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -149,13 +191,8 @@ func (c *Client) addOperationPutMetricFilterMiddlewares(stack *middleware.Stack,
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
-	return nil
-}
-
-func newServiceMetadataMiddleware_opPutMetricFilter(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "PutMetricFilter",
+	if err = addInterceptors(stack, options); err != nil {
+		return err
 	}
+	return nil
 }

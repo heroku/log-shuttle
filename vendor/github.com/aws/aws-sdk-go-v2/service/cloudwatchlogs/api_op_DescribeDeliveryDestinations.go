@@ -5,10 +5,10 @@ package cloudwatchlogs
 import (
 	"context"
 	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
 // Retrieves a list of the delivery destinations that have been created in the
@@ -34,10 +34,32 @@ type DescribeDeliveryDestinationsInput struct {
 	// response.
 	Limit *int32
 
+	// An array of delivery destination names that filters the results to delivery
+	// destinations with any specified name.
+	Names []string
+
 	// The token for the next set of items to return. The token expires after 24 hours.
 	NextToken *string
 
 	noSmithyDocumentSerde
+}
+
+func (v *DescribeDeliveryDestinationsInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.DescribeDeliveryDestinationsRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *DescribeDeliveryDestinationsInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.Limit != nil {
+		s.WriteInt32(schemas.DescribeDeliveryDestinationsRequest_limit, *v.Limit)
+	}
+	if v.Names != nil {
+		serializeDeliveryDestinationNames(s, schemas.DescribeDeliveryDestinationsRequest_names, v.Names)
+	}
+	if v.NextToken != nil {
+		s.WriteString(schemas.DescribeDeliveryDestinationsRequest_nextToken, *v.NextToken)
+	}
 }
 
 type DescribeDeliveryDestinationsOutput struct {
@@ -55,65 +77,50 @@ type DescribeDeliveryDestinationsOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *DescribeDeliveryDestinationsOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.DescribeDeliveryDestinationsResponse)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *DescribeDeliveryDestinationsOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.DeliveryDestinations != nil {
+		serializeDeliveryDestinations(s, schemas.DescribeDeliveryDestinationsResponse_deliveryDestinations, v.DeliveryDestinations)
+	}
+	if v.NextToken != nil {
+		s.WriteString(schemas.DescribeDeliveryDestinationsResponse_nextToken, *v.NextToken)
+	}
+}
+func (v *DescribeDeliveryDestinationsOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, schemas.DescribeDeliveryDestinationsResponse, func(s *smithy.Schema) error {
+		switch s {
+		case schemas.DescribeDeliveryDestinationsResponse_deliveryDestinations:
+			return deserializeDeliveryDestinations(d, schemas.DescribeDeliveryDestinationsResponse_deliveryDestinations, &v.DeliveryDestinations)
+		case schemas.DescribeDeliveryDestinationsResponse_nextToken:
+			v.NextToken = new(string)
+			return d.ReadString(schemas.DescribeDeliveryDestinationsResponse_nextToken, v.NextToken)
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationDescribeDeliveryDestinationsMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.DescribeDeliveryDestinations, schemas.DescribeDeliveryDestinationsRequest, schemas.DescribeDeliveryDestinationsResponse)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpDescribeDeliveryDestinations{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.DescribeDeliveryDestinations, schemas.DescribeDeliveryDestinationsRequest, schemas.DescribeDeliveryDestinationsResponse), output: &DescribeDeliveryDestinationsOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpDescribeDeliveryDestinations{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "DescribeDeliveryDestinations"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opDescribeDeliveryDestinations(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -128,16 +135,11 @@ func (c *Client) addOperationDescribeDeliveryDestinationsMiddlewares(stack *midd
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
+	if err = addInterceptors(stack, options); err != nil {
+		return err
+	}
 	return nil
 }
-
-// DescribeDeliveryDestinationsAPIClient is a client that implements the
-// DescribeDeliveryDestinations operation.
-type DescribeDeliveryDestinationsAPIClient interface {
-	DescribeDeliveryDestinations(context.Context, *DescribeDeliveryDestinationsInput, ...func(*Options)) (*DescribeDeliveryDestinationsOutput, error)
-}
-
-var _ DescribeDeliveryDestinationsAPIClient = (*Client)(nil)
 
 // DescribeDeliveryDestinationsPaginatorOptions is the paginator options for
 // DescribeDeliveryDestinations
@@ -206,6 +208,9 @@ func (p *DescribeDeliveryDestinationsPaginator) NextPage(ctx context.Context, op
 	}
 	params.Limit = limit
 
+	optFns = append([]func(*Options){
+		addIsPaginatorUserAgent,
+	}, optFns...)
 	result, err := p.client.DescribeDeliveryDestinations(ctx, &params, optFns...)
 	if err != nil {
 		return nil, err
@@ -225,10 +230,10 @@ func (p *DescribeDeliveryDestinationsPaginator) NextPage(ctx context.Context, op
 	return result, nil
 }
 
-func newServiceMetadataMiddleware_opDescribeDeliveryDestinations(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "DescribeDeliveryDestinations",
-	}
+// DescribeDeliveryDestinationsAPIClient is a client that implements the
+// DescribeDeliveryDestinations operation.
+type DescribeDeliveryDestinationsAPIClient interface {
+	DescribeDeliveryDestinations(context.Context, *DescribeDeliveryDestinationsInput, ...func(*Options)) (*DescribeDeliveryDestinationsOutput, error)
 }
+
+var _ DescribeDeliveryDestinationsAPIClient = (*Client)(nil)

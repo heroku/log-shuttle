@@ -4,39 +4,52 @@ package cloudwatchlogs
 
 import (
 	"context"
-	"fmt"
-	awsmiddleware "github.com/aws/aws-sdk-go-v2/aws/middleware"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/schemas"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	smithy "github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	smithyhttp "github.com/aws/smithy-go/transport/http"
 )
 
-// Uploads a batch of log events to the specified log stream. The sequence token
-// is now ignored in PutLogEvents actions. PutLogEvents actions are always
-// accepted and never return InvalidSequenceTokenException or
+// Uploads a batch of log events to the specified log stream.
+//
+// The sequence token is now ignored in PutLogEvents actions. PutLogEvents actions
+// are always accepted and never return InvalidSequenceTokenException or
 // DataAlreadyAcceptedException even if the sequence token is not valid. You can
-// use parallel PutLogEvents actions on the same log stream. The batch of events
-// must satisfy the following constraints:
+// use parallel PutLogEvents actions on the same log stream.
+//
+// The batch of events must satisfy the following constraints:
+//
 //   - The maximum batch size is 1,048,576 bytes. This size is calculated as the
 //     sum of all event messages in UTF-8, plus 26 bytes for each log event.
-//   - None of the log events in the batch can be more than 2 hours in the future.
-//   - None of the log events in the batch can be more than 14 days in the past.
-//     Also, none of the log events can be from earlier than the retention period of
-//     the log group.
+//
+//   - Events more than 2 hours in the future are rejected while processing
+//     remaining valid events.
+//
+//   - Events older than 14 days or preceding the log group's retention period are
+//     rejected while processing remaining valid events.
+//
 //   - The log events in the batch must be in chronological order by their
 //     timestamp. The timestamp is the time that the event occurred, expressed as the
 //     number of milliseconds after Jan 1, 1970 00:00:00 UTC . (In Amazon Web
 //     Services Tools for PowerShell and the Amazon Web Services SDK for .NET, the
 //     timestamp is specified in .NET format: yyyy-mm-ddThh:mm:ss . For example,
 //     2017-09-15T13:45:30 .)
-//   - A batch of log events in a single request cannot span more than 24 hours.
+//
+//   - A batch of log events in a single request must be in a chronological order.
 //     Otherwise, the operation fails.
-//   - Each log event can be no larger than 256 KB.
+//
+//   - Each log event can be no larger than 1 MB.
+//
 //   - The maximum number of log events in a batch is 10,000.
-//   - The quota of five requests per second per log stream has been removed.
-//     Instead, PutLogEvents actions are throttled based on a per-second per-account
-//     quota. You can request an increase to the per-second throttling quota by using
-//     the Service Quotas service.
+//
+//   - For valid events (within 14 days in the past to 2 hours in future), the
+//     time span in a single batch cannot exceed 24 hours. Otherwise, the operation
+//     fails.
+//
+// The quota of five requests per second per log stream has been removed. Instead,
+// PutLogEvents actions are throttled based on a per-second per-account quota. You
+// can request an increase to the per-second throttling quota by using the Service
+// Quotas service.
 //
 // If a call to PutLogEvents returns "UnrecognizedClientException" the most likely
 // cause is a non-valid Amazon Web Services access key ID or secret key.
@@ -72,24 +85,63 @@ type PutLogEventsInput struct {
 	// This member is required.
 	LogStreamName *string
 
-	// The sequence token obtained from the response of the previous PutLogEvents
-	// call. The sequenceToken parameter is now ignored in PutLogEvents actions.
-	// PutLogEvents actions are now accepted and never return
-	// InvalidSequenceTokenException or DataAlreadyAcceptedException even if the
-	// sequence token is not valid.
+	// The entity associated with the log events.
+	Entity *types.Entity
+
+	// The sequence token obtained from the response of the previous PutLogEvents call.
+	//
+	// The sequenceToken parameter is now ignored in PutLogEvents actions. PutLogEvents
+	// actions are now accepted and never return InvalidSequenceTokenException or
+	// DataAlreadyAcceptedException even if the sequence token is not valid.
 	SequenceToken *string
 
 	noSmithyDocumentSerde
 }
 
+func (v *PutLogEventsInput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutLogEventsRequest)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutLogEventsInput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.Entity != nil {
+		s.WriteStruct(schemas.PutLogEventsRequest_entity)
+		v.Entity.SerializeMembers(s)
+		s.CloseStruct()
+	}
+	if v.LogEvents != nil {
+		serializeInputLogEvents(s, schemas.PutLogEventsRequest_logEvents, v.LogEvents)
+	}
+	if v.LogGroupName != nil {
+		s.WriteString(schemas.PutLogEventsRequest_logGroupName, *v.LogGroupName)
+	}
+	if v.LogStreamName != nil {
+		s.WriteString(schemas.PutLogEventsRequest_logStreamName, *v.LogStreamName)
+	}
+	if v.SequenceToken != nil {
+		s.WriteString(schemas.PutLogEventsRequest_sequenceToken, *v.SequenceToken)
+	}
+}
+
 type PutLogEventsOutput struct {
 
-	// The next sequence token. This field has been deprecated. The sequence token is
-	// now ignored in PutLogEvents actions. PutLogEvents actions are always accepted
-	// even if the sequence token is not valid. You can use parallel PutLogEvents
-	// actions on the same log stream and you do not need to wait for the response of a
-	// previous PutLogEvents action to obtain the nextSequenceToken value.
+	// The next sequence token.
+	//
+	// This field has been deprecated.
+	//
+	// The sequence token is now ignored in PutLogEvents actions. PutLogEvents actions
+	// are always accepted even if the sequence token is not valid. You can use
+	// parallel PutLogEvents actions on the same log stream and you do not need to
+	// wait for the response of a previous PutLogEvents action to obtain the
+	// nextSequenceToken value.
 	NextSequenceToken *string
+
+	// Information about why the entity is rejected when calling PutLogEvents . Only
+	// returned when the entity is rejected.
+	//
+	// When the entity is rejected, the events may still be accepted.
+	RejectedEntityInfo *types.RejectedEntityInfo
 
 	// The rejected events.
 	RejectedLogEventsInfo *types.RejectedLogEventsInfo
@@ -100,68 +152,64 @@ type PutLogEventsOutput struct {
 	noSmithyDocumentSerde
 }
 
+func (v *PutLogEventsOutput) Serialize(s smithy.ShapeSerializer) {
+	s.WriteStruct(schemas.PutLogEventsResponse)
+	v.SerializeMembers(s)
+	s.CloseStruct()
+}
+
+func (v *PutLogEventsOutput) SerializeMembers(s smithy.ShapeSerializer) {
+	if v.NextSequenceToken != nil {
+		s.WriteString(schemas.PutLogEventsResponse_nextSequenceToken, *v.NextSequenceToken)
+	}
+	if v.RejectedEntityInfo != nil {
+		s.WriteStruct(schemas.PutLogEventsResponse_rejectedEntityInfo)
+		v.RejectedEntityInfo.SerializeMembers(s)
+		s.CloseStruct()
+	}
+	if v.RejectedLogEventsInfo != nil {
+		s.WriteStruct(schemas.PutLogEventsResponse_rejectedLogEventsInfo)
+		v.RejectedLogEventsInfo.SerializeMembers(s)
+		s.CloseStruct()
+	}
+}
+func (v *PutLogEventsOutput) Deserialize(d smithy.ShapeDeserializer) error {
+	return smithy.ReadStruct(d, schemas.PutLogEventsResponse, func(s *smithy.Schema) error {
+		switch s {
+		case schemas.PutLogEventsResponse_nextSequenceToken:
+			v.NextSequenceToken = new(string)
+			return d.ReadString(schemas.PutLogEventsResponse_nextSequenceToken, v.NextSequenceToken)
+		case schemas.PutLogEventsResponse_rejectedEntityInfo:
+			v.RejectedEntityInfo = &types.RejectedEntityInfo{}
+			return v.RejectedEntityInfo.Deserialize(d)
+		case schemas.PutLogEventsResponse_rejectedLogEventsInfo:
+			v.RejectedLogEventsInfo = &types.RejectedLogEventsInfo{}
+			return v.RejectedLogEventsInfo.Deserialize(d)
+		}
+		return nil
+	})
+}
 func (c *Client) addOperationPutLogEventsMiddlewares(stack *middleware.Stack, options Options) (err error) {
-	if err := stack.Serialize.Add(&setOperationInputMiddleware{}, middleware.After); err != nil {
+	if err := stack.Serialize.Add(&serializeRequestMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutLogEvents, schemas.PutLogEventsRequest, schemas.PutLogEventsResponse)}, middleware.After); err != nil {
 		return err
 	}
-	err = stack.Serialize.Add(&awsAwsjson11_serializeOpPutLogEvents{}, middleware.After)
-	if err != nil {
+	if err := stack.Deserialize.Add(&deserializeResponseMiddleware{options: &options, operationSchema: smithy.NewOperationSchema(schemas.PutLogEvents, schemas.PutLogEventsRequest, schemas.PutLogEventsResponse), output: &PutLogEventsOutput{}}, middleware.After); err != nil {
 		return err
-	}
-	err = stack.Deserialize.Add(&awsAwsjson11_deserializeOpPutLogEvents{}, middleware.After)
-	if err != nil {
-		return err
-	}
-	if err := addProtocolFinalizerMiddlewares(stack, options, "PutLogEvents"); err != nil {
-		return fmt.Errorf("add protocol finalizers: %v", err)
 	}
 
-	if err = addlegacyEndpointContextSetter(stack, options); err != nil {
-		return err
-	}
-	if err = addSetLoggerMiddleware(stack, options); err != nil {
-		return err
-	}
-	if err = addClientRequestID(stack); err != nil {
-		return err
-	}
-	if err = addComputeContentLength(stack); err != nil {
-		return err
-	}
 	if err = addResolveEndpointMiddleware(stack, options); err != nil {
 		return err
 	}
 	if err = addComputePayloadSHA256(stack); err != nil {
 		return err
 	}
-	if err = addRetry(stack, options); err != nil {
+	if err = addRecordResponseTiming(stack, options); err != nil {
 		return err
 	}
-	if err = addRawResponseToMetadata(stack); err != nil {
-		return err
-	}
-	if err = addRecordResponseTiming(stack); err != nil {
-		return err
-	}
-	if err = addClientUserAgent(stack, options); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddErrorCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = smithyhttp.AddCloseResponseBodyMiddleware(stack); err != nil {
-		return err
-	}
-	if err = addSetLegacyContextSigningOptionsMiddleware(stack); err != nil {
+	if err = addCredentialSource(stack, options); err != nil {
 		return err
 	}
 	if err = addOpPutLogEventsValidationMiddleware(stack); err != nil {
-		return err
-	}
-	if err = stack.Initialize.Add(newServiceMetadataMiddleware_opPutLogEvents(options.Region), middleware.Before); err != nil {
-		return err
-	}
-	if err = addRecursionDetection(stack); err != nil {
 		return err
 	}
 	if err = addRequestIDRetrieverMiddleware(stack); err != nil {
@@ -176,13 +224,8 @@ func (c *Client) addOperationPutLogEventsMiddlewares(stack *middleware.Stack, op
 	if err = addDisableHTTPSMiddleware(stack, options); err != nil {
 		return err
 	}
-	return nil
-}
-
-func newServiceMetadataMiddleware_opPutLogEvents(region string) *awsmiddleware.RegisterServiceMetadata {
-	return &awsmiddleware.RegisterServiceMetadata{
-		Region:        region,
-		ServiceID:     ServiceID,
-		OperationName: "PutLogEvents",
+	if err = addInterceptors(stack, options); err != nil {
+		return err
 	}
+	return nil
 }
